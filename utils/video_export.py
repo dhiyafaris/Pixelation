@@ -5,12 +5,9 @@ the frames and reports back through a queue, so the window stays responsive.
 """
 
 import os
-import queue
 import subprocess
 import tempfile
-import threading
-import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 
 import imageio.v2 as imageio
 import imageio_ffmpeg
@@ -18,10 +15,7 @@ import numpy as np
 from PIL import Image
 
 from engine import pipeline
-
-
-class ExportCancelled(Exception):
-    pass
+from utils.progress import Cancelled, run_with_progress
 
 
 def _run_ffmpeg(args):
@@ -75,7 +69,7 @@ def render_video_file(app, job, on_progress, cancel_event):
     try:
         for index, frame in enumerate(reader):
             if cancel_event.is_set():
-                raise ExportCancelled()
+                raise Cancelled()
 
             frame_values = pipeline.modulate_video_effect_values(
                 app, index, job["base_values"], intensity=job["intensity"]
@@ -115,7 +109,7 @@ def render_video_file(app, job, on_progress, cancel_event):
         writer = None
 
         if cancel_event.is_set():
-            raise ExportCancelled()
+            raise Cancelled()
 
         audio = add_source_audio(silent_path, job["source_path"], output_path)
         if audio != "kept":
@@ -131,7 +125,7 @@ def render_video_file(app, job, on_progress, cancel_event):
 
 def start_video_export(app, file_path):
     """
-    UI thread: snapshot the settings, show a progress window and start the worker.
+    UI thread: snapshot the settings, then render in the background with progress.
     """
     worker = getattr(app, "_video_export_thread", None)
     if worker is not None and worker.is_alive():
@@ -146,88 +140,22 @@ def start_video_export(app, file_path):
         "canvas_size": app._get_canvas_size(),
         "fps": max(1.0, float(app.video_fps)),
     }
-    total_frames = max(0, int(app.video_frame_count or 0))
+    notes = {
+        "kept": "Audio from the original video was kept.",
+        "none": "The original video has no audio.",
+        "failed": "The audio couldn't be copied, so the video is silent.",
+    }
 
-    events = queue.Queue()
-    cancel_event = threading.Event()
+    def on_done(audio):
+        messagebox.showinfo("Success", f"Video exported to {file_path}\n\n{notes[audio]}")
 
-    dialog = tk.Toplevel(app.root)
-    dialog.title("Exporting Video")
-    dialog.configure(bg=app.theme["panel"])
-    dialog.resizable(False, False)
-    dialog.transient(app.root)
-
-    status_var = tk.StringVar(value="Starting…")
-    tk.Label(
-        dialog, textvariable=status_var, fg=app.theme["text"], bg=app.theme["panel"],
-        anchor="w", width=44,
-    ).pack(fill=tk.X, padx=16, pady=(16, 8))
-
-    progress = ttk.Progressbar(
-        dialog, length=320,
-        mode="determinate" if total_frames else "indeterminate",
-        maximum=max(1, total_frames),
+    app._video_export_thread = run_with_progress(
+        app,
+        "Exporting Video",
+        max(0, int(app.video_frame_count or 0)),
+        lambda on_progress, cancel_event: render_video_file(app, job, on_progress, cancel_event),
+        on_done,
+        progress_text="Rendering frame {done} of {total}…",
+        cancelled_text="Video export cancelled.",
+        error_text="Failed to export video",
     )
-    progress.pack(fill=tk.X, padx=16)
-    if not total_frames:
-        progress.start(12)
-
-    def cancel():
-        cancel_event.set()
-        status_var.set("Cancelling…")
-        cancel_button.configure(state=tk.DISABLED)
-
-    cancel_button = tk.Button(dialog, text="Cancel", command=cancel, **app._button_style(app.theme["button_alt"]))
-    cancel_button.pack(padx=16, pady=16)
-    dialog.protocol("WM_DELETE_WINDOW", cancel)
-    # Block the editor while exporting, so settings can't change mid-export.
-    dialog.grab_set()
-
-    def on_progress(done):
-        events.put(("progress", done))
-
-    def run():
-        try:
-            events.put(("done", render_video_file(app, job, on_progress, cancel_event)))
-        except ExportCancelled:
-            events.put(("cancelled", None))
-        except Exception as exc:
-            events.put(("error", str(exc)))
-
-    def finish():
-        dialog.grab_release()
-        dialog.destroy()
-
-    def poll():
-        try:
-            while True:
-                kind, data = events.get_nowait()
-                if kind == "progress":
-                    if not cancel_event.is_set():
-                        if total_frames:
-                            progress["value"] = min(data, total_frames)
-                            status_var.set(f"Rendering frame {data} of {total_frames}…")
-                        else:
-                            status_var.set(f"Rendering frame {data}…")
-                    continue
-
-                finish()
-                if kind == "done":
-                    notes = {
-                        "kept": "Audio from the original video was kept.",
-                        "none": "The original video has no audio.",
-                        "failed": "The audio couldn't be copied, so the video is silent.",
-                    }
-                    messagebox.showinfo("Success", f"Video exported to {file_path}\n\n{notes[data]}")
-                elif kind == "cancelled":
-                    messagebox.showinfo("Export", "Video export cancelled.")
-                else:
-                    messagebox.showerror("Error", f"Failed to export video: {data}")
-                return
-        except queue.Empty:
-            pass
-        dialog.after(100, poll)
-
-    app._video_export_thread = threading.Thread(target=run, daemon=True)
-    app._video_export_thread.start()
-    poll()

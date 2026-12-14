@@ -1,8 +1,8 @@
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
-from engine.image_object import ImageObject
 from engine import effects
+from engine.steps import CORE_STEPS, FINISH_STEPS, RenderContext, run_steps
 
 
 def snapshot_video_intensity(app):
@@ -155,98 +155,20 @@ def apply_pipeline(app):
 
 
 def process_effects_on_image(app, pil_img, effect_values=None, render_scale=1.0, seed=0):
+    """Run the core effect steps (before blending) on one image."""
     if pil_img is None:
         return None
-
     if effect_values is None:
         effect_values = app._collect_effect_values()
-
-    arr = np.array(pil_img.convert("RGBA"))
-    temp_obj = ImageObject(name="temp", size=pil_img.size, pixel_array=arr)
-
-    scale_factor = float(effect_values.get("pixel_scale", 1.0))
-    jitter_val = int(effect_values.get("jitter", 0))
-    block_val = int(effect_values.get("block", 0))
-    sort_val = int(effect_values.get("sort", 0))
-
-    img = effects.pixelate(temp_obj, scale_factor, jitter_val, block_val, sort_val, render_scale=render_scale, seed=seed)
-
-    hue_shift = int(effect_values.get("hue", 0))
-    saturation_factor = float(effect_values.get("saturation", 1.0))
-    contrast_factor = float(effect_values.get("contrast", 1.0))
-    invert_factor = float(effect_values.get("invert", False))
-
-    img = effects.adjust_hue(img, hue_shift)
-    img = effects.adjust_saturation(img, saturation_factor)
-    img = effects.adjust_contrast(img, contrast_factor)
-    img = effects.adjust_invert(img, invert_factor)
-
-    blur_radius = app._effect_int(effect_values, "blur", 0)
-    color_bins = app._effect_int(effect_values, "color_reducer", 256)
-    legacy_bins = app._effect_int(effect_values, "legacy_collapse", 256)
-
-    if blur_radius > 0:
-        scaled_blur = max(1, int(round(blur_radius * render_scale)))
-        img = img.filter(ImageFilter.GaussianBlur(scaled_blur))
-
-    if color_bins < 256:
-        img = effects.reduce_colors(img, color_bins)
-
-    if legacy_bins < 256:
-        img = effects.reduce_colors_legacy(img, legacy_bins)
-
-    bend_amount = app._effect_float(effect_values, "bending", 0.0)
-
-    if bend_amount > 0.0:
-        img = effects.apply_data_bending(img, bend_amount, effect_values.get("bend_mode", app.bend_mode_var.get()))
-
-    datamosh_amount = app._effect_float(effect_values, "datamosh", 0.0)
-
-    if datamosh_amount > 0.0:
-        img = effects.apply_datamosh(img, datamosh_amount, effect_values.get("datamosh_mode", app.datamosh_mode_var.get()))
-
-    random_factor = app._effect_float(effect_values, "random_pixels", 0.0)
-
-    if random_factor > 0.0:
-        img = effects.randomize_pixels(img, random_factor, seed=seed, render_scale=render_scale)
-
-    img = effects.swap_channels(img, effect_values.get("channel_swap", "Off"))
-
-    vhs_strength = app._effect_int(effect_values, "vhs", 0)
-    if vhs_strength > 0:
-        img = effects.vhs_tracking(img, vhs_strength, seed=seed, render_scale=render_scale)
-
-    img = effects.dither(
-        img,
-        effect_values.get("dither_mode", "Off"),
-        levels=app._effect_int(effect_values, "dither_levels", 2),
-        dot_size=app._effect_int(effect_values, "dither_size", 1),
-        render_scale=render_scale,
-    )
-
-    return img
+    ctx = RenderContext(seed=seed, render_scale=render_scale)
+    return run_steps(pil_img, CORE_STEPS, effect_values, ctx)
 
 
 def apply_crt_effects(app, img, effect_values=None, render_scale=1.0, seed=0):
+    """Run the finish (CRT/screen) effect steps on the blended result."""
     if img is None:
         return None
-
     if effect_values is None:
         effect_values = app._collect_effect_values()
-
-    scanline_strength = int(effect_values.get("scanlines", 0))
-    curvature_strength = int(effect_values.get("curvature", 0))
-    distortion_strength = int(effect_values.get("distortion", 0))
-    glow_strength = int(effect_values.get("glow", 0))
-    noise_strength = int(effect_values.get("noise", 0))
-    rgb_shift = int(effect_values.get("rgb_shift", 0))
-    vignette_strength = int(effect_values.get("vignette", 0))
-
-    img = effects.apply_horizontal_distortion(img, distortion_strength)
-    img = effects.apply_screen_curvature(img, curvature_strength)
-    img = effects.apply_scanlines(img, scanline_strength, render_scale=render_scale)
-    img = effects.apply_rgb_shift(img, rgb_shift, render_scale=render_scale)
-    img = effects.apply_phosphor_glow(img, glow_strength, render_scale=render_scale)
-    img = effects.apply_static_noise(img, noise_strength, seed=seed, render_scale=render_scale)
-    img = effects.apply_vignette(img, vignette_strength)
-    return img
+    ctx = RenderContext(seed=seed, render_scale=render_scale)
+    return run_steps(img, FINISH_STEPS, effect_values, ctx)

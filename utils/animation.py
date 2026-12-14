@@ -5,6 +5,12 @@ import imageio.v2 as imageio
 import numpy as np
 from PIL import Image, ImageTk, ImageOps
 
+from engine import pipeline
+from utils import export as export_helpers
+from utils.progress import Cancelled, run_with_progress
+
+LOOP_FRAME_RANGE = (2, 60)
+
 
 def update_animation_status(app):
     frame_count = len(app.animation_frames)
@@ -136,6 +142,60 @@ def delete_last_animation_frame(app):
     refresh_animation_preview_strip(app)
 
 
+def generate_glitch_loop(app):
+    """
+    Render the current settings N times, each frame with its own glitch seed,
+    and use the result as the animation frames.
+    """
+    if app.image_object is None or app.current_pil_image is None:
+        messagebox.showerror("Error", "Load an image before generating a glitch loop.")
+        return
+
+    try:
+        count = int(app.loop_frames_var.get())
+    except (tk.TclError, ValueError):
+        count = 0
+    low, high = LOOP_FRAME_RANGE
+    if not low <= count <= high:
+        messagebox.showerror("Error", f"Choose between {low} and {high} frames.")
+        return
+
+    if app.animation_frames and not messagebox.askyesno(
+        "Glitch Loop", f"Replace the {len(app.animation_frames)} frame(s) you already have?"
+    ):
+        return
+
+    source = app.current_pil_image
+    values = app._collect_effect_values()
+    canvas_size = app._get_canvas_size()
+
+    def work(on_progress, cancel_event):
+        frames = []
+        for index in range(count):
+            if cancel_event.is_set():
+                raise Cancelled()
+            frame = pipeline.render_frame_with_values(
+                app, source, values, for_preview=False, frame_index=index, canvas_size=canvas_size
+            )
+            if frame is None:
+                raise ValueError("Unable to render the frame.")
+            frames.append(frame)
+            on_progress(index + 1)
+        return frames
+
+    def on_done(frames):
+        app.animation_frames = frames
+        refresh_animation_preview_strip(app)
+        app.animation_status_var.set(f"{len(frames)}-frame glitch loop ready. Click Export to save it.")
+
+    run_with_progress(
+        app, "Glitch Loop", count, work, on_done,
+        progress_text="Rendering frame {done} of {total}…",
+        cancelled_text="Glitch loop cancelled. Your frames were not changed.",
+        error_text="Failed to generate the glitch loop",
+    )
+
+
 def clear_animation_frames(app):
     app.animation_frames.clear()
     refresh_animation_preview_strip(app)
@@ -234,9 +294,16 @@ def export_animation(app, file_path, format_name, fps):
 
     duration_ms = max(1, int(round(1000 / max(1, fps))))
     base_width, base_height = app.animation_frames[0].size
+    factor = export_helpers.export_scale_factor(app)
+    size_error = export_helpers.check_export_size((base_width, base_height), factor, len(app.animation_frames))
+    if size_error:
+        raise ValueError(size_error)
+
+    def scaled(frames):
+        return [export_helpers.upscale_for_export(frame, factor) for frame in frames]
 
     if format_name == "GIF":
-        frames = prepare_animation_frames(app, target_size=(base_width, base_height), flatten_alpha=False)
+        frames = scaled(prepare_animation_frames(app, target_size=(base_width, base_height), flatten_alpha=False))
         frames[0].save(
             file_path,
             save_all=True,
@@ -248,7 +315,7 @@ def export_animation(app, file_path, format_name, fps):
         return
 
     if format_name == "Animated WebP":
-        frames = prepare_animation_frames(app, target_size=(base_width, base_height), flatten_alpha=False)
+        frames = scaled(prepare_animation_frames(app, target_size=(base_width, base_height), flatten_alpha=False))
         frames[0].save(
             file_path,
             format="WEBP",
@@ -263,8 +330,11 @@ def export_animation(app, file_path, format_name, fps):
         return
 
     if format_name == "MP4":
+        # Upscaled sizes are already even; at 1x pad odd sizes for H.264.
         video_size = (base_width + (base_width % 2), base_height + (base_height % 2))
-        frames = prepare_animation_frames(app, target_size=video_size, flatten_alpha=True)
+        if factor > 1:
+            video_size = (base_width, base_height)
+        frames = scaled(prepare_animation_frames(app, target_size=video_size, flatten_alpha=True))
         with imageio.get_writer(
             file_path,
             fps=fps,

@@ -147,6 +147,7 @@ def execute_upload(app):
     try:
         file_path = filedialog.askopenfilename(
             title="Select an Image or Video",
+            initialdir=app.last_open_dir or None,
             filetypes=[
                 ("Supported Media", _patterns(IMAGE_EXTENSIONS + VIDEO_EXTENSIONS)),
                 ("Image Files", _patterns(IMAGE_EXTENSIONS)),
@@ -157,6 +158,7 @@ def execute_upload(app):
         if not file_path:
             return
 
+        app.last_open_dir = os.path.dirname(file_path)
         open_media_path(app, file_path)
 
     except Exception as e:

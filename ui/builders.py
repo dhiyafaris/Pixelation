@@ -1,6 +1,9 @@
 import tkinter as tk
 from tkinter import ttk
 
+from utils import export as export_helpers
+from utils.animation import LOOP_FRAME_RANGE
+
 
 def build_ui_shell(app):
     app.root.configure(bg=app.theme["bg"])
@@ -603,6 +606,14 @@ def build_finish_tab(app):
     app._style_option_menu(app.export_compression_menu)
     app.export_compression_menu.pack(fill=tk.X, pady=(4, 8))
 
+    tk.Label(
+        export_body, text="Export Size (pixel-perfect, images and animations)",
+        fg=app.theme["text"], bg=app.theme["panel"], anchor="w",
+    ).pack(fill=tk.X)
+    app.export_scale_menu = tk.OptionMenu(export_body, app.export_scale_var, *export_helpers.EXPORT_SCALES)
+    app._style_option_menu(app.export_scale_menu)
+    app.export_scale_menu.pack(fill=tk.X, pady=(4, 8))
+
     tk.Label(export_body, text="Save Folder", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
     folder_row = tk.Frame(export_body, bg=app.theme["panel"])
     folder_row.pack(fill=tk.X, pady=(4, 0))
@@ -756,6 +767,36 @@ def build_animation_tab(app):
         bg=app.theme["panel"],
         anchor="w"
     ).pack(fill=tk.X, pady=(8, 0))
+
+    build_glitch_loop_card(app)
+
+
+def build_glitch_loop_card(app):
+    loop_card, loop_body = app._create_card(
+        app.animate_body, "Glitch Loop",
+        "Render the current look many times, each with a new glitch pattern. "
+        "Export it as a looping GIF, MP4 or WebP.",
+    )
+    loop_card.grid(row=1, column=0, sticky="nsew", pady=(12, 0))
+
+    row = tk.Frame(loop_body, bg=app.theme["panel"])
+    row.pack(fill=tk.X)
+    tk.Label(row, text="Frames", fg=app.theme["text"], bg=app.theme["panel"]).pack(side=tk.LEFT)
+    tk.Spinbox(
+        row,
+        from_=LOOP_FRAME_RANGE[0],
+        to=LOOP_FRAME_RANGE[1],
+        textvariable=app.loop_frames_var,
+        width=5,
+        buttonbackground=app.theme["button"],
+        **app._entry_style()
+    ).pack(side=tk.LEFT, padx=(8, 0))
+    tk.Button(
+        row,
+        text="Generate Loop",
+        command=app.generate_glitch_loop,
+        **app._button_style(app.theme["accent_soft"])
+    ).pack(side=tk.RIGHT)
 
 
 def build_intensity_tab(app):

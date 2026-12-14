@@ -23,6 +23,10 @@ crop tools, and animation export workflows.
 - Save and load presets (`.json`), including the glitch seed
 - Open files by drag and drop, or paste an image with Ctrl+V
 - Three themes in Settings: Pixelation Punk (default), Light, Black & Yellow
+- Glitch Loop: render the current look as 2-60 frames, each with a new
+  glitch pattern, and export it as a looping GIF / MP4 / WebP
+- Pixel-perfect export at 2x, 4x or 8x size (crisp blocks, no blur)
+- Remembers your theme, folders and window size between runs
 
 ## Requirements
 

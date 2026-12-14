@@ -17,6 +17,7 @@ from utils import animation as animation_helpers
 from utils import crop as crop_helpers
 from utils import video_export as video_export_helpers
 from utils import effect_settings as settings_helpers
+from utils import app_config
 from ui import builders as ui_builders
 from ui import theme as ui_theme
 from imageconvert import ImageConvert
@@ -48,9 +49,11 @@ class App:
         self.crop_preset_var = tk.StringVar(value="Free")
         self._updating_crop_preset = False
         self.export_compression_var = tk.StringVar(value="No Compression")
+        self.export_scale_var = tk.StringVar(value=export_helpers.EXPORT_SCALES[0])
         self.animation_frames = []
         self.animation_preview_images = []
         self.animation_status_var = tk.StringVar(value="No frames added yet.")
+        self.loop_frames_var = tk.IntVar(value=12)
         self.video_source_path = None
         self.video_fps = 12.0
         self.video_frame_count = 0
@@ -93,18 +96,22 @@ class App:
         self.dither_mode_var = tk.StringVar(value="Off")
         self.channel_swap_var = tk.StringVar(value="Off")
         self.fonts = ui_theme.setup_fonts(self.root)
-        self.theme_name_var = tk.StringVar(value=ui_theme.DEFAULT_THEME)
+        self.themes = self._create_theme_presets()
+        saved = app_config.load_config()
+        theme_name = saved.get("theme")
+        if not isinstance(theme_name, str) or theme_name not in self.themes:
+            theme_name = ui_theme.DEFAULT_THEME
+        self.theme_name_var = tk.StringVar(value=theme_name)
         self.invert_state = tk.BooleanVar(value=False)
-        self.folder_path = tk.StringVar()
+        self.folder_path = tk.StringVar(value=app_config.existing_dir(saved.get("output_folder")))
+        self.last_open_dir = app_config.existing_dir(saved.get("open_folder"))
         self.blend_filename_var = tk.StringVar(value="No file")
         self.preview_title_var = tk.StringVar(value="No image loaded")
         self.preview_hint_var = tk.StringVar(value="Upload, drop or paste (Ctrl+V) an image or video to start.")
         self._slider_value_bindings = []
-        self.themes = self._create_theme_presets()
         self.theme = self.themes[self.theme_name_var.get()]
 
-        self.root.geometry("1080x720")
-        self.root.minsize(920, 660)
+        self._restore_window(saved)
         self._comparing = False
         self.history = settings_helpers.EffectHistory(self)
         self._build_ui_shell()
@@ -113,6 +120,44 @@ class App:
         self._render_empty_preview()
         self.history.reset()
         self._bind_shortcuts()
+        self.root.protocol("WM_DELETE_WINDOW", self.on_app_close)
+
+    MIN_WINDOW_SIZE = (920, 660)
+
+    def _restore_window(self, saved):
+        """
+        Use the saved window size/position if it still fits on screen.
+        """
+        self.root.minsize(*self.MIN_WINDOW_SIZE)
+        screen = (self.root.winfo_screenwidth(), self.root.winfo_screenheight())
+        geometry = app_config.valid_geometry(saved.get("geometry"), self.MIN_WINDOW_SIZE, screen)
+        self.root.geometry(geometry or "1080x720")
+        if saved.get("maximized") is True and not self.is_macos:
+            try:
+                self.root.state("zoomed")
+            except tk.TclError:
+                pass
+
+    def save_app_config(self):
+        """
+        Remember theme, folders and window size for next time.
+        """
+        data = app_config.load_config()
+        data["theme"] = self.theme_name_var.get()
+        data["output_folder"] = self.folder_path.get().strip()
+        data["open_folder"] = self.last_open_dir
+        try:
+            maximized = self.root.state() == "zoomed"
+            if not maximized:
+                data["geometry"] = self.root.geometry()
+            data["maximized"] = maximized
+        except tk.TclError:
+            pass
+        app_config.save_config(data)
+
+    def on_app_close(self):
+        self.save_app_config()
+        self.root.destroy()
 
     def font(self, size=10, heavy=False):
         """
@@ -248,6 +293,7 @@ class App:
         if state is not None:
             self._restore_ui_state(state)
         self.history.update_buttons()
+        self.save_app_config()
 
     def open_app_settings(self):
         """
@@ -1076,6 +1122,12 @@ class App:
         Capture the current full-resolution render as the next animation frame.
         """
         animation_helpers.add_animation_frame(self)
+
+    def generate_glitch_loop(self):
+        """
+        Fill the animation with frames that each use a different glitch seed.
+        """
+        animation_helpers.generate_glitch_loop(self)
 
     def delete_last_animation_frame(self):
         """
@@ -2148,18 +2200,6 @@ class App:
     def _trigger_preview_update(self, _=None):
         self.request_preview_update()
 
-    def _effect_float(self, effect_values, key, default=0.0):
-        try:
-            return float(effect_values.get(key, default))
-        except Exception:
-            return float(default)
-
-    def _effect_int(self, effect_values, key, default=0):
-        try:
-            return int(effect_values.get(key, default))
-        except Exception:
-            return int(default)
-
     def update_effects(self, _=None):
         self._trigger_preview_update()
 
@@ -2785,6 +2825,11 @@ class App:
             return
 
         file_path = self._next_available_png_path(folder, name)
+        factor = export_helpers.export_scale_factor(self)
+        size_error = export_helpers.check_export_size(self.current_pil_image.size, factor)
+        if size_error:
+            messagebox.showerror("Error", size_error)
+            return
 
         try:
             final_image = self.render_current_image(for_preview=False)
@@ -2792,7 +2837,7 @@ class App:
                 messagebox.showerror("Error", "No image to save.")
                 return
             self.full_resolution_image = final_image
-            final_image.save(file_path)
+            export_helpers.upscale_for_export(final_image, factor).save(file_path)
             messagebox.showinfo("Success", f"Image saved to {file_path}")
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save image: {e}")

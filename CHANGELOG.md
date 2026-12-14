@@ -44,8 +44,22 @@ this file lists every change made to the original.
 - "New Glitch Seed" button (Randomize card) to roll a new random pattern
   without changing any slider. Randomize Effects also rolls a new seed.
 - Capturing an animation frame rolls a new seed, so frames don't repeat.
+- Glitch Loop card (Animate tab): renders the current settings as 2-60
+  full-size frames, each with its own glitch seed, ready to export as a
+  looping GIF, MP4 or animated WebP. Runs in the background with progress
+  and Cancel.
+- Export Size option (Finish tab): save images and animations at 2x, 4x or
+  8x with nearest-neighbour scaling, so pixels stay sharp. Exports that
+  would be too large are refused with a message.
+- The app remembers the theme, save folder, last opened folder and window
+  size/position (or maximized state) between runs, in a `settings.json`
+  file in the user's config folder.
 
 ### Changed
+- The effect engine is now a list of self-contained effect steps
+  (`engine/steps.py`) instead of one long function. Output is unchanged.
+- The background-job progress window is shared (`utils/progress.py`) by
+  video export and Glitch Loop.
 - Removed the original themes (Classic Gray, XP Blue, Olive Retro,
   Windows 98 Beige, Dark Retro, Terminal Green).
 - Disabled buttons now look disabled on Windows (e.g. Undo with nothing to undo).
@@ -56,8 +70,8 @@ this file lists every change made to the original.
 
 ### Removed
 - Unused code: the old blocking video exporter, two unused render wrappers,
-  unused imports in `main.py`, and a duplicated checkbox loop in the
-  Randomize Settings window.
+  unused imports in `main.py` and `engine/image_object.py`, and a duplicated
+  checkbox loop in the Randomize Settings window.
 
 ### Changed
 - Renamed the app to **Pixelation**: window title, header, default file names
