@@ -33,7 +33,7 @@ this file lists every change made to the original.
   Floyd-Steinberg) with levels and dot size, VHS tracking, and RGB channel
   swap. All of them can be randomized, and VHS Tracking can be varied per
   video frame.
-- "Pixelation Punk" theme (black, hot pink, acid green), now the default;
+- "Pixelation Punk" theme (black, punk red, acid green), now the default;
   new header title and tagline.
 - "Light" and "Black & Yellow" themes.
 - Bold, easy-to-read font across the whole app (Segoe UI Semibold, with
