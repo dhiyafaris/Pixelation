@@ -8,7 +8,7 @@ $pythonBin  = if ($env:PYTHON_BIN) { $env:PYTHON_BIN } else { '.\.venv\Scripts\p
 $iconPng    = 'icon.png'
 $assetsDir  = 'assets'
 $iconIco    = "$assetsDir\icon.ico"
-$specFile   = 'Weird Pixelator Windows.spec'
+$specFile   = 'Pixelation Windows.spec'
 
 if (-not (Test-Path $pythonBin)) {
     Write-Error "Python executable not found: $pythonBin"
@@ -37,8 +37,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $pythonBin -m PyInstaller --noconfirm "$specFile"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$distFolder = 'dist\Weird Pixelator'
-$zipPath    = 'dist\Weird Pixelator Windows.zip'
+$distFolder = 'dist\Pixelation'
+$zipPath    = 'dist\Pixelation Windows.zip'
 
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path $distFolder -DestinationPath $zipPath

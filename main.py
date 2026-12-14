@@ -24,7 +24,7 @@ from imageconvert import ImageConvert
 class App:
     def __init__(self, root):
         self.root = root
-        self.root.title("Weird Pixelator")
+        self.root.title("Pixelation")
         self.is_macos = self.root.tk.call("tk", "windowingsystem") == "aqua"
 
         self.image_object = None
@@ -2407,7 +2407,7 @@ class App:
             title="Export Video",
             defaultextension=".mp4",
             filetypes=[("MP4 Video", "*.mp4")],
-            initialfile="Weird_Pixelator_Video.mp4",
+            initialfile="Pixelation_Video.mp4",
         )
         if not file_path:
             return
@@ -2729,7 +2729,7 @@ class App:
             return
 
         # Prompt for filename (without extension)
-        default_name = "Weird_Pixellator_Output"
+        default_name = "Pixelation_Output"
         name = simpledialog.askstring("Save As", "Enter file name (without extension):", initialvalue=default_name)
         if not name:
             return

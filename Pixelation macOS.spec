@@ -4,9 +4,9 @@ from pathlib import Path
 from PyInstaller.utils.hooks import copy_metadata
 
 
-APP_NAME = 'Weird Pixelator'
+APP_NAME = 'Pixelation'
 APP_VERSION = '1.1'
-BUNDLE_IDENTIFIER = 'io.itch.weirdpixelator'
+BUNDLE_IDENTIFIER = 'io.github.dhiyafaris.pixelation'
 ICON_PATH = str(Path(SPECPATH) / 'assets' / 'icon.icns')
 INFO_PLIST = {
     'CFBundleDisplayName': APP_NAME,

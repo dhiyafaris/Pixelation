@@ -5,7 +5,7 @@
 - Install runtime dependencies with `pip install -r requirements.txt`.
 - Run the app with `python main.py`.
 - Install build dependencies with `pip install -r requirements-build.txt`.
-- Build desktop artifacts with `pyinstaller --noconfirm --windowed --name "Weird Pixelator" main.py`.
+- Build desktop artifacts with `pyinstaller --noconfirm --windowed --name "Pixelation" main.py`.
 - On macOS, prefer `./scripts/build_macos.sh` when producing the `.app` package.
 - Build each platform on that platform (Windows on Windows, macOS on macOS, Linux on Linux).
 
@@ -23,7 +23,7 @@
 - Keep preview responsiveness in mind (`preview_delay_ms` in `main.py`); avoid expensive recomputation during rapid slider changes.
 
 ## Packaging and Naming
-- Keep the visible app name as `Weird Pixelator` in UI and build outputs.
+- Keep the visible app name as `Pixelation` in UI and build outputs.
 - Do not remove or rename `icon.png` without updating macOS build flow in `scripts/build_macos.sh`.
 - Keep both dependency manifests up to date when introducing new packages:
   - `requirements.txt` for runtime.

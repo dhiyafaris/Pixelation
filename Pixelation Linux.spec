@@ -3,7 +3,7 @@
 from PyInstaller.utils.hooks import copy_metadata
 
 
-APP_NAME = 'Weird Pixelator'
+APP_NAME = 'Pixelation'
 METADATA_DATAS = []
 for dist_name in ('imageio', 'imageio-ffmpeg', 'Pillow', 'imageconvert'):
     try:

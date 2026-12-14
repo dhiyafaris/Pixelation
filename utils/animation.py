@@ -213,7 +213,7 @@ def export_animation_from_modal(app, modal, format_name, fps_value):
         title="Export Animation",
         defaultextension=format_info["extension"],
         filetypes=format_info["filetypes"],
-        initialfile=f"Weird_Pixellator_Animation{format_info['extension']}",
+        initialfile=f"Pixelation_Animation{format_info['extension']}",
     )
     if not file_path:
         return

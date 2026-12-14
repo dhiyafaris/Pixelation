@@ -1,4 +1,4 @@
-# Weird Pixelator Build and Release Guide
+# Pixelation Build and Release Guide
 
 This document reflects the current repository setup for local builds and GitHub releases.
 
@@ -40,11 +40,11 @@ Command:
 
 Uses spec:
 
-- `Weird Pixelator Windows.spec`
+- `Pixelation Windows.spec`
 
 Output:
 
-- `dist\Weird Pixelator Windows.zip`
+- `dist\Pixelation Windows.zip`
 
 ### macOS
 
@@ -56,11 +56,11 @@ Command:
 
 Uses spec:
 
-- `Weird Pixellator.spec`
+- `Pixelation macOS.spec`
 
 Output:
 
-- `dist/Weird Pixelator.app`
+- `dist/Pixelation.app`
 
 ### Linux
 
@@ -72,11 +72,11 @@ Command:
 
 Uses spec:
 
-- `Weird Pixelator Linux.spec`
+- `Pixelation Linux.spec`
 
 Output:
 
-- `dist/Weird Pixelator Linux.tar.gz`
+- `dist/Pixelation Linux.tar.gz`
 
 ## Why Spec Files Exist
 
@@ -110,15 +110,15 @@ Jobs:
 
 Published release assets:
 
-- `Weird Pixelator Windows.zip`
-- `Weird Pixelator macOS.zip`
-- `Weird Pixelator Linux.tar.gz`
+- `Pixelation Windows.zip`
+- `Pixelation macOS.zip`
+- `Pixelation Linux.tar.gz`
 
 Assets are gathered from downloaded workflow artifacts under:
 
-- `artifacts/weird-pixelator-windows/`
-- `artifacts/weird-pixelator-macos/`
-- `artifacts/weird-pixelator-linux/`
+- `artifacts/pixelation-windows/`
+- `artifacts/pixelation-macos/`
+- `artifacts/pixelation-linux/`
 
 ## Suggested Release Checklist
 

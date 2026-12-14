@@ -13,10 +13,10 @@ fi
 "$python_bin" -m pip install -r requirements-build.txt
 "$python_bin" -c "import tkinter; import numpy; import imageio; import imageio_ffmpeg; from PIL import Image, ImageTk"
 
-"$python_bin" -m PyInstaller --noconfirm "Weird Pixelator Linux.spec"
+"$python_bin" -m PyInstaller --noconfirm "Pixelation Linux.spec"
 
 cd dist
-tar -czf "Weird Pixelator Linux.tar.gz" "Weird Pixelator"
+tar -czf "Pixelation Linux.tar.gz" "Pixelation"
 
 echo
-echo "Build complete: dist/Weird Pixelator Linux.tar.gz"
+echo "Build complete: dist/Pixelation Linux.tar.gz"

@@ -46,7 +46,7 @@ sips -z 512 512   "$icon_png" --out "$iconset_dir/icon_512x512.png" >/dev/null
 cp "$icon_png" "$iconset_dir/icon_512x512@2x.png"
 
 iconutil -c icns "$iconset_dir" -o "$icon_icns"
-"$python_bin" -m PyInstaller --noconfirm "Weird Pixellator.spec"
+"$python_bin" -m PyInstaller --noconfirm "Pixelation macOS.spec"
 
 echo
-echo "Build complete: dist/Weird Pixelator.app"
+echo "Build complete: dist/Pixelation.app"

@@ -59,7 +59,7 @@ def build_header(app):
 
     tk.Label(
         title_block,
-        text="Weird Pixelator",
+        text="Pixelation",
         fg=app.theme["text"],
         bg=app.theme["bg"],
         font=("Helvetica", 20, "bold"),

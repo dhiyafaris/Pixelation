@@ -1,11 +1,13 @@
-# Weird Pixelator
+# Pixelation
 
-NOTE!!
-For some reason the mac build doesn't work via github action, download the mac version from the itch.io page : https://naked-on-the-bus.itch.io/weird-pixellator
-
-Weird Pixelator is a desktop glitch-art editor built with Tkinter.
-It supports live preview controls for pixel effects, color work, blend overlays,
+Loud, punk glitch-art editor. Pixelation is a desktop app built with Tkinter,
+with live preview controls for pixel effects, color work, blend overlays,
 crop tools, and animation export workflows.
+
+> **Based on [Weird Pixelator](https://github.com/naked-on-the-bus/Weird-Pixelator) by naked-on-the-bus.**
+> Pixelation is a modified, non-commercial fork distributed under the original
+> *Weird Pixelator Custom Non-Commercial License v1.0* (see `LICENSE`).
+> All changes from the original are listed in `CHANGELOG.md`.
 
 ## Features
 
@@ -51,8 +53,8 @@ This script:
 - installs build dependencies
 - validates required imports
 - generates `assets/icon.ico` from `icon.png`
-- builds using `Weird Pixelator Windows.spec`
-- creates `dist/Weird Pixelator Windows.zip`
+- builds using `Pixelation Windows.spec`
+- creates `dist/Pixelation Windows.zip`
 
 ### macOS
 
@@ -65,8 +67,8 @@ This script:
 - installs build dependencies
 - validates required imports
 - generates `assets/icon.icns` from `icon.png`
-- builds using `Weird Pixellator.spec`
-- outputs `dist/Weird Pixelator.app`
+- builds using `Pixelation macOS.spec`
+- outputs `dist/Pixelation.app`
 
 ### Linux
 
@@ -78,8 +80,8 @@ This script:
 
 - installs build dependencies
 - validates required imports
-- builds using `Weird Pixelator Linux.spec`
-- creates `dist/Weird Pixelator Linux.tar.gz`
+- builds using `Pixelation Linux.spec`
+- creates `dist/Pixelation Linux.tar.gz`
 
 ## PyInstaller Spec Files
 
@@ -88,9 +90,9 @@ They define the entry script, artifact settings, hidden imports, and extra metad
 
 This repository includes:
 
-- `Weird Pixelator Windows.spec`
-- `Weird Pixellator.spec` (macOS)
-- `Weird Pixelator Linux.spec`
+- `Pixelation Windows.spec`
+- `Pixelation macOS.spec` (macOS)
+- `Pixelation Linux.spec`
 
 ## GitHub Release Workflow
 
@@ -104,9 +106,9 @@ Current trigger:
 
 Published release assets:
 
-- `Weird Pixelator Windows.zip`
-- `Weird Pixelator macOS.zip`
-- `Weird Pixelator Linux.tar.gz`
+- `Pixelation Windows.zip`
+- `Pixelation macOS.zip`
+- `Pixelation Linux.tar.gz`
 
 ## License
 
