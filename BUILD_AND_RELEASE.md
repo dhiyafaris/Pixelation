@@ -122,6 +122,12 @@ Assets are gathered from downloaded workflow artifacts under:
 
 ## Suggested Release Checklist
 
+- Bump `APP_VERSION` in `utils/version.py` (and the `APP_VERSION` line in
+  both `.spec` files) and add the version to `CHANGELOG.md`.
+- Run the release workflow with the same version as the tag, e.g. `v2.0.0`.
+  The app's update check compares its own version with the newest published
+  GitHub Release, so users only see "Update available" once that Release
+  exists.
 - Build all three platforms from clean environments.
 - Smoke-test upload/open/save on each artifact.
 - Verify animation export on each artifact.

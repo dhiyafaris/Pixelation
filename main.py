@@ -1,6 +1,10 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 import os
+import queue
+import threading
+import time
+import webbrowser
 from io import BytesIO
 from PIL import Image, ImageFile, ImageTk
 import numpy as np
@@ -19,6 +23,7 @@ from utils import crop as crop_helpers
 from utils import video_export as video_export_helpers
 from utils import effect_settings as settings_helpers
 from utils import app_config
+from utils import version as version_info
 from ui import builders as ui_builders
 from ui import theme as ui_theme
 from ui.widgets import FlatSlider
@@ -27,7 +32,7 @@ from imageconvert import ImageConvert
 class App:
     def __init__(self, root):
         self.root = root
-        self.root.title("Pixelation")
+        self.root.title(f"Pixelation v{version_info.APP_VERSION}")
         self.is_macos = self.root.tk.call("tk", "windowingsystem") == "aqua"
 
         self.image_object = None
@@ -129,6 +134,8 @@ class App:
 
         self._restore_window(saved)
         self._comparing = False
+        self._update_notice = self._saved_update_notice(saved)  # (tag, url) of a newer release
+        self._update_check_running = False
         self.history = settings_helpers.EffectHistory(self)
         self._build_ui_shell()
         self._sync_crop_controls_to_image(reset_values=True)
@@ -137,6 +144,8 @@ class App:
         self.history.reset()
         self._bind_shortcuts()
         self.root.protocol("WM_DELETE_WINDOW", self.on_app_close)
+        if self._update_check_due(saved):
+            self.root.after(1500, self.check_for_updates)
 
     MIN_WINDOW_SIZE = (920, 660)
 
@@ -170,6 +179,89 @@ class App:
         except tk.TclError:
             pass
         app_config.save_config(data)
+
+    # ---------------------------------------------------------- updates
+
+    @staticmethod
+    def _saved_update_notice(saved):
+        latest = saved.get("update_latest")
+        if isinstance(latest, dict) and version_info.is_newer(latest.get("version")) \
+                and version_info.is_release_url(latest.get("url")):
+            return str(latest["version"]), latest["url"]
+        return None
+
+    @staticmethod
+    def _update_check_due(saved):
+        if saved.get("update_check") is False:
+            return False
+        last = saved.get("update_last_check")
+        now = time.time()
+        return not isinstance(last, (int, float)) or not 0 <= now - last < version_info.CHECK_INTERVAL_SECONDS
+
+    def check_for_updates(self, manual=False):
+        """Ask GitHub for the newest release in the background. `manual` reports the result."""
+        if self._update_check_running:
+            return
+        self._update_check_running = True
+        results = queue.Queue()
+
+        def worker():
+            try:
+                results.put(("ok", version_info.fetch_latest_release()))
+            except version_info.NoReleases:
+                results.put(("none", None))
+            except (OSError, ValueError) as exc:
+                results.put(("error", exc))
+
+        def poll():
+            try:
+                status, release = results.get_nowait()
+            except queue.Empty:
+                self.root.after(200, poll)
+                return
+            self._update_check_running = False
+            self._finish_update_check(status, release, manual)
+
+        threading.Thread(target=worker, daemon=True).start()
+        self.root.after(200, poll)
+
+    def _finish_update_check(self, status, release, manual):
+        if status != "error":
+            data = app_config.load_config()
+            data["update_last_check"] = time.time()
+            data["update_latest"] = {"version": release[0], "url": release[1]} if status == "ok" else None
+            app_config.save_config(data)
+            newer = status == "ok" and version_info.is_newer(release[0])
+            self._update_notice = release if newer else None
+            self._show_update_notice()
+        if not manual:
+            return
+        if status == "error":
+            messagebox.showwarning("Check for Updates", "Couldn't reach GitHub. Check your internet connection.")
+        elif self._update_notice:
+            if messagebox.askyesno("Update Available",
+                                   f"Pixelation {self._update_notice[0]} is available "
+                                   f"(you have v{version_info.APP_VERSION}).\n\nOpen the download page?"):
+                self.open_update_page()
+        else:
+            messagebox.showinfo("Check for Updates",
+                                f"You have the latest version (v{version_info.APP_VERSION}).")
+
+    def _show_update_notice(self):
+        label = getattr(self, "update_label", None)
+        if label is None or not label.winfo_exists():
+            return
+        if self._update_notice:
+            label.configure(text=f"  \u2022  Update available: {self._update_notice[0]}")
+            label.pack(side=tk.LEFT)
+        else:
+            label.pack_forget()
+
+    def open_update_page(self, _event=None):
+        webbrowser.open(self._update_notice[1] if self._update_notice else version_info.RELEASES_URL)
+
+    def open_github(self, _event=None):
+        webbrowser.open(version_info.GITHUB_URL)
 
     def on_app_close(self):
         self.save_app_config()
@@ -335,11 +427,38 @@ class App:
         self._style_option_menu(theme_menu)
         theme_menu.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
 
-        button_row = tk.Frame(win, bg=self.theme["panel"])
-        button_row.grid(row=2, column=0, sticky="e", padx=12, pady=(0, 12))
+        panel, text, muted = self.theme["panel"], self.theme["text"], self.theme["muted"]
+        update_var = tk.BooleanVar(value=app_config.load_config().get("update_check") is not False)
+        tk.Checkbutton(
+            win, text="Check for updates when the app starts", variable=update_var,
+            bg=panel, fg=text, activebackground=panel, activeforeground=text,
+            selectcolor=self.theme["field"], anchor="w",
+        ).grid(row=2, column=0, sticky="w", padx=8, pady=(0, 12))
+
+        about = tk.Frame(win, bg=panel)
+        about.grid(row=3, column=0, sticky="ew", padx=12, pady=(0, 12))
+        tk.Label(about, text=f"Pixelation v{version_info.APP_VERSION}", fg=self.theme.get("heading", text),
+                 bg=panel, font=self.font(11, heavy=True)).pack(anchor="w")
+        tk.Label(about, text=f"Made by {version_info.AUTHOR}", fg=muted, bg=panel).pack(anchor="w")
+        link = tk.Label(about, text=version_info.GITHUB_URL, fg=self.theme["accent"], bg=panel, cursor="hand2",
+                        font=self.font(10))
+        link.bind("<Button-1>", self.open_github)
+        link.pack(anchor="w")
+        credit = tk.Label(about, text=f"Based on {version_info.ORIGINAL_NAME} by {version_info.ORIGINAL_AUTHOR}",
+                          fg=muted, bg=panel, cursor="hand2", font=self.font(8))
+        credit.bind("<Button-1>", lambda _event: webbrowser.open(version_info.ORIGINAL_URL))
+        credit.pack(anchor="w", pady=(4, 0))
+        tk.Button(about, text="Check for Updates", command=lambda: self.check_for_updates(manual=True),
+                  **self._small_button_style()).pack(anchor="w", pady=(8, 0))
+
+        button_row = tk.Frame(win, bg=panel)
+        button_row.grid(row=4, column=0, sticky="e", padx=12, pady=(0, 12))
 
         def apply_and_close():
             selected_theme = theme_var.get()
+            data = app_config.load_config()
+            data["update_check"] = bool(update_var.get())
+            app_config.save_config(data)
             win.destroy()
             self.set_theme(selected_theme)
 
