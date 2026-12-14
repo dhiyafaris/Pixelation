@@ -95,6 +95,9 @@ this file lists every change made to the original.
   shared by reset, undo/redo, presets and theme switching, replacing three
   separate hand-written lists in `main.py`.
 
+- `example.jpg` is now a new sample photo (a crow) instead of the
+  original example image.
+
 ### Removed
 - Unused code: the old blocking video exporter, two unused render wrappers,
   unused imports in `main.py` and `engine/image_object.py`, and a duplicated
