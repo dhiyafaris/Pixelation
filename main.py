@@ -444,6 +444,10 @@ class App:
                         font=self.font(10))
         link.bind("<Button-1>", self.open_github)
         link.pack(anchor="w")
+        credit = tk.Label(about, text=f"Based on {version_info.ORIGINAL_NAME} by {version_info.ORIGINAL_AUTHOR}",
+                          fg=muted, bg=panel, cursor="hand2", font=self.font(8))
+        credit.bind("<Button-1>", lambda _event: webbrowser.open(version_info.ORIGINAL_URL))
+        credit.pack(anchor="w", pady=(4, 0))
         tk.Button(about, text="Check for Updates", command=lambda: self.check_for_updates(manual=True),
                   **self._small_button_style()).pack(anchor="w", pady=(8, 0))
 

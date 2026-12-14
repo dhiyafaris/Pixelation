@@ -85,7 +85,8 @@ this file lists every change made to the original.
   effects always run last. The default order is unchanged.
 - Version 2.0.0. The version, author (dhiyafaris) and a GitHub link show
   under the logo, in the window title and in a new About section in
-  Settings.
+  Settings. The About section also credits the original project
+  (Weird Pixelator by naked-on-the-bus), in small text with a link.
 - Update check: once a day at startup the app asks GitHub for the newest
   Pixelation release in the background and shows "Update available" under
   the logo when there is one (click it to open the release page).

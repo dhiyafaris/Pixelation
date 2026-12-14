@@ -15,6 +15,10 @@ AUTHOR = "dhiyafaris"
 REPOSITORY = "dhiyafaris/Pixelation"
 GITHUB_URL = f"https://github.com/{REPOSITORY}"
 RELEASES_URL = f"{GITHUB_URL}/releases"
+# Credit for the project Pixelation is forked from (see LICENSE).
+ORIGINAL_NAME = "Weird Pixelator"
+ORIGINAL_AUTHOR = "naked-on-the-bus"
+ORIGINAL_URL = "https://github.com/naked-on-the-bus/Weird-Pixelator"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 CHECK_INTERVAL_SECONDS = 24 * 60 * 60
 
