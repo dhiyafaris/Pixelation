@@ -16,6 +16,7 @@ from utils import palette as palette_helpers
 from utils import animation as animation_helpers
 from utils import crop as crop_helpers
 from utils import video_export as video_export_helpers
+from utils import effect_settings as settings_helpers
 from ui import builders as ui_builders
 from ui import theme as ui_theme
 from imageconvert import ImageConvert
@@ -89,22 +90,28 @@ class App:
         self.palette_sort_var = tk.StringVar(value="Frequency")
         self.bend_mode_var = tk.StringVar(value="Byte Shift")
         self.datamosh_mode_var = tk.StringVar(value="AVI Style")
-        self.theme_name_var = tk.StringVar(value="Classic Gray")
+        self.dither_mode_var = tk.StringVar(value="Off")
+        self.channel_swap_var = tk.StringVar(value="Off")
+        self.theme_name_var = tk.StringVar(value="Pixelation Punk")
         self.invert_state = tk.BooleanVar(value=False)
         self.folder_path = tk.StringVar()
         self.blend_filename_var = tk.StringVar(value="No file")
         self.preview_title_var = tk.StringVar(value="No image loaded")
-        self.preview_hint_var = tk.StringVar(value="Upload an image to start creating a glitchy preview.")
+        self.preview_hint_var = tk.StringVar(value="Upload, drop or paste (Ctrl+V) an image or video to start.")
         self._slider_value_bindings = []
         self.themes = self._create_theme_presets()
         self.theme = self.themes[self.theme_name_var.get()]
 
         self.root.geometry("1080x720")
         self.root.minsize(920, 660)
+        self._comparing = False
+        self.history = settings_helpers.EffectHistory(self)
         self._build_ui_shell()
         self._sync_crop_controls_to_image(reset_values=True)
         self._refresh_animation_preview_strip()
         self._render_empty_preview()
+        self.history.reset()
+        self._bind_shortcuts()
 
     def _create_theme_presets(self):
         """
@@ -122,18 +129,6 @@ class App:
         """
         Capture current widget state so the UI can be rebuilt for theme changes.
         """
-        slider_names = [
-            'pixel_slider', 'jitter_slider', 'block_slider', 'sort_slider',
-            'hue_slider', 'saturation_slider', 'contrast_slider',
-            'random_pixel_slider', 'blur_slider', 'color_reducer_slider', 'legacy_color_slider', 'bend_slider', 'datamosh_slider',
-            'blend_slider', 'curvature_slider', 'distortion_slider', 'glow_slider',
-            'noise_slider', 'scanline_slider', 'rgb_shift_slider', 'vignette_slider',
-        ]
-        slider_values = {}
-        for name in slider_names:
-            if hasattr(self, name):
-                slider_values[name] = float(getattr(self, name).get())
-
         selected_tab = 0
         if hasattr(self, 'controls_notebook'):
             try:
@@ -144,8 +139,7 @@ class App:
         palette_entries = [dict(entry) for entry in self.palette_entries]
 
         return {
-            'sliders': slider_values,
-            'invert_state': bool(self.invert_state.get()),
+            'effects': settings_helpers.get_effect_settings(self),
             'crop_values': {
                 'left': self.crop_left_var.get(),
                 'right': self.crop_right_var.get(),
@@ -153,7 +147,6 @@ class App:
                 'bottom': self.crop_bottom_var.get(),
             },
             'crop_preset': self.crop_preset_var.get(),
-            'export_compression': self.export_compression_var.get(),
             'folder_path': self.folder_path.get(),
             'blend_image_pil': self.blend_image_pil,
             'blend_filename': self.blend_filename_var.get(),
@@ -161,8 +154,6 @@ class App:
             'palette_status': self.palette_status_var.get(),
             'palette_format': self.palette_format_var.get(),
             'palette_sort': self.palette_sort_var.get(),
-            'bend_mode': self.bend_mode_var.get(),
-            'datamosh_mode': self.datamosh_mode_var.get(),
             'selected_tab': selected_tab,
             'is_video_mode': self.is_video_mode,
             'video_source_path': self.video_source_path,
@@ -183,19 +174,12 @@ class App:
         """
         self.begin_bulk_update()
         try:
-            for name, value in state['sliders'].items():
-                if hasattr(self, name):
-                    getattr(self, name).set(value)
-
-            self.invert_state.set(state['invert_state'])
-            self.export_compression_var.set(state['export_compression'])
+            settings_helpers.set_effect_values(self, state['effects'])
             self.folder_path.set(state['folder_path'])
             self.blend_image_pil = state['blend_image_pil']
             self.blend_filename_var.set(state['blend_filename'])
             self.palette_format_var.set(state['palette_format'])
             self.palette_sort_var.set(state['palette_sort'])
-            self.bend_mode_var.set(state.get('bend_mode', 'Byte Shift'))
-            self.datamosh_mode_var.set(state.get('datamosh_mode', 'AVI Style'))
             self.is_video_mode = bool(state.get('is_video_mode', False))
             self.video_source_path = state.get('video_source_path')
             self.video_fps = float(state.get('video_fps', 12.0) or 12.0)
@@ -255,6 +239,7 @@ class App:
 
         if state is not None:
             self._restore_ui_state(state)
+        self.history.update_buttons()
 
     def open_app_settings(self):
         """
@@ -376,7 +361,7 @@ class App:
         tk.Label(
             header,
             text=title,
-            fg=self.theme["text"],
+            fg=self.theme.get("heading", self.theme["text"]),
             bg=self.theme["panel"],
             font=("Helvetica", 11, "bold")
         ).pack(anchor="w")
@@ -785,7 +770,7 @@ class App:
             'hue', 'saturation', 'contrast', 'invert',
             'random_pixels', 'blur', 'color_reducer', 'legacy_collapse', 'bending', 'datamosh', 'blend',
             'curvature', 'distortion', 'glow', 'noise', 'rgb_shift', 'scanlines', 'vignette',
-            'compression'
+            'compression', 'dither', 'vhs', 'channel_swap'
         ]
         defaults = {key: True for key in keys}
         defaults['random_pixels'] = False
@@ -793,6 +778,9 @@ class App:
         defaults['legacy_collapse'] = False
         defaults['bending'] = False
         defaults['datamosh'] = False
+        defaults['dither'] = False
+        defaults['vhs'] = False
+        defaults['channel_swap'] = False
         return {key: tk.BooleanVar(value=defaults[key]) for key in keys}
 
     def _video_effect_specs(self):
@@ -821,6 +809,7 @@ class App:
             "scanlines": {"label": "Scanlines", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
             "rgb_shift": {"label": "RGB Shift", "default": 0.0, "min": 0.0, "max": 20.0, "type": "int"},
             "vignette": {"label": "Vignette", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "vhs": {"label": "VHS Tracking", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
         }
 
     def _collect_effect_values(self):
@@ -851,6 +840,11 @@ class App:
             "scanlines": float(self.scanline_slider.get()),
             "rgb_shift": float(self.rgb_shift_slider.get()),
             "vignette": float(self.vignette_slider.get()),
+            "dither_mode": self.dither_mode_var.get(),
+            "dither_levels": float(self.dither_levels_slider.get()),
+            "dither_size": float(self.dither_size_slider.get()),
+            "vhs": float(self.vhs_slider.get()),
+            "channel_swap": self.channel_swap_var.get(),
         }
 
     def _get_active_video_effect_keys(self, effect_values=None):
@@ -1112,38 +1106,9 @@ class App:
         """
         self.begin_bulk_update()
         try:
-            self.pixel_slider.set(1.0)
-            self.jitter_slider.set(0)
-            self.block_slider.set(0)
-            self.sort_slider.set(0)
-
-            self.hue_slider.set(0)
-            self.saturation_slider.set(1.0)
-            self.contrast_slider.set(1.0)
-            self.invert_state.set(False)
-
-            self.random_pixel_slider.set(0.0)
-
-            self.blur_slider.set(0)
-            self.color_reducer_slider.set(256)
-            self.legacy_color_slider.set(256)
-            self.bend_slider.set(0)
-            self.bend_mode_var.set("Byte Shift")
-            self.datamosh_slider.set(0)
-            self.datamosh_mode_var.set("AVI Style")
-
-            self.curvature_slider.set(0)
-            self.distortion_slider.set(0)
-            self.glow_slider.set(0)
-            self.noise_slider.set(0)
-            self.scanline_slider.set(0)
-            self.rgb_shift_slider.set(0)
-            self.vignette_slider.set(0)
-
-            self.blend_slider.set(0.0)
+            settings_helpers.set_effect_values(self, settings_helpers.default_effect_settings(self))
             self.blend_image_pil = None
             self.blend_filename_var.set("No file")
-            self.export_compression_var.set("No Compression")
             self._sync_crop_controls_to_image(reset_values=True)
             self.clear_animation_frames()
             self._reset_palette_output("Ready to extract a palette from the current preview.")
@@ -1264,6 +1229,8 @@ class App:
         """
         if self._suspend_preview_updates:
             return
+
+        self.history.schedule_commit()
 
         if self.is_video_mode:
             self._refresh_video_intensity_controls()
@@ -2479,6 +2446,124 @@ class App:
         self.canvas.create_image(canvas_width/2, canvas_height/2, anchor=tk.CENTER, image=self.tk_img)
         self._update_preview_metadata(rendered_size=img.size)
 
+    def _bind_shortcuts(self):
+        """
+        Keyboard shortcuts. They are skipped while typing in a text field,
+        so those keep their own undo/paste behavior.
+        """
+        mod = "Command" if self.is_macos else "Control"
+        shortcuts = [
+            (f"<{mod}-z>", self.undo),
+            (f"<{mod}-Z>", self.redo),
+            (f"<{mod}-y>", self.redo),
+            (f"<{mod}-v>", self.paste_image),
+            ("<KeyPress-c>", self.show_original),
+            ("<KeyRelease-c>", self.show_result),
+        ]
+        for sequence, handler in shortcuts:
+            self.root.bind_all(sequence, lambda event, fn=handler: self._run_shortcut(event, fn))
+
+        # Mouse wheel scrolls the control tab under the pointer.
+        self.root.bind_all("<MouseWheel>", self._on_mouse_wheel)
+        self.root.bind_all("<Button-4>", lambda e: self._scroll_tab_under(e, -1))
+        self.root.bind_all("<Button-5>", lambda e: self._scroll_tab_under(e, 1))
+
+    def _on_mouse_wheel(self, event):
+        if event.delta:
+            steps = -1 if event.delta > 0 else 1
+            self._scroll_tab_under(event, steps * max(1, abs(event.delta) // 120))
+
+    def _scroll_tab_under(self, event, steps):
+        widget = self.root.winfo_containing(event.x_root, event.y_root)
+        while widget is not None:
+            if widget in self._scroll_canvases:
+                if widget.yview() != (0.0, 1.0):
+                    widget.yview_scroll(steps, "units")
+                return
+            widget = widget.master
+
+    def _run_shortcut(self, event, handler):
+        try:
+            widget_class = event.widget.winfo_class()
+        except (AttributeError, tk.TclError):
+            widget_class = ""
+        if widget_class in ("Entry", "TEntry", "Text", "Spinbox", "TSpinbox"):
+            return None
+        if self.root.grab_current() is not None:
+            return None  # a dialog (e.g. video export) is open
+        handler()
+        return "break"
+
+    def save_preset(self):
+        """
+        Save every effect setting (and the glitch seed) as a preset file.
+        """
+        name = simpledialog.askstring("Save Preset", "Preset name:", initialvalue="My Look", parent=self.root)
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        safe_stem = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in name).strip() or "Preset"
+        file_path = self._ask_save_file(
+            title="Save Preset",
+            defaultextension=".json",
+            filetypes=[("Pixelation Preset", "*.json")],
+            initialfile=f"{safe_stem}.json",
+        )
+        if not file_path:
+            return
+        try:
+            settings_helpers.save_preset(self, file_path, name)
+        except OSError as exc:
+            messagebox.showerror("Error", f"Failed to save preset: {exc}")
+            return
+        messagebox.showinfo("Preset Saved", f"Saved \"{name}\" to {file_path}")
+
+    def load_preset(self):
+        """
+        Apply a saved preset. Loading counts as one undo step.
+        """
+        file_path = filedialog.askopenfilename(
+            title="Load Preset",
+            initialdir=self._default_output_dir(),
+            filetypes=[("Pixelation Preset", "*.json"), ("All Files", "*.*")],
+        )
+        if not file_path:
+            return
+        try:
+            _name, settings = settings_helpers.load_preset(file_path)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Error", f"Couldn't load preset: {exc}")
+            return
+        settings_helpers.apply_effect_settings(self, settings)
+        self.history.commit()
+
+    def _enable_drop_target(self, widgets):
+        return media_io_helpers.enable_drop_target(self, widgets)
+
+    def paste_image(self, _event=None):
+        media_io_helpers.paste_from_clipboard(self)
+
+    def undo(self, _event=None):
+        self.history.undo()
+
+    def redo(self, _event=None):
+        self.history.redo()
+
+    def show_original(self, _event=None):
+        """
+        Show the unedited image while the compare button or C key is held.
+        """
+        if self._comparing or self.current_pil_image is None:
+            return
+        self._comparing = True
+        self.display_image(self._crop_to_visible_area(self.current_pil_image))
+
+    def show_result(self, _event=None):
+        if not self._comparing:
+            return
+        self._comparing = False
+        self.display_image(self.pipeline_image)
+
     @staticmethod
     def _new_effect_seed():
         return int.from_bytes(os.urandom(4), "little")
@@ -2555,6 +2640,16 @@ class App:
             if get('vignette'):
                 self.vignette_slider.set(random.randint(0, 65))
 
+            # Retro FX
+            if get('dither'):
+                self.dither_mode_var.set(random.choice(image_effects.DITHER_MODES))
+                self.dither_levels_slider.set(random.randint(2, 4))
+                self.dither_size_slider.set(random.randint(1, 4))
+            if get('vhs'):
+                self.vhs_slider.set(random.randint(0, 70))
+            if get('channel_swap'):
+                self.channel_swap_var.set(random.choice(list(image_effects.CHANNEL_SWAPS)))
+
             # Blend
             if get('blend') and hasattr(self, 'blend_slider'):
                 self.blend_slider.set(random.uniform(0.0, 1.0))
@@ -2591,15 +2686,12 @@ class App:
         win.grab_set()
 
         # Layout checkboxes in two columns, alphabetically
+        labels = {"vhs": "VHS Tracking", "rgb_shift": "RGB Shift"}
         sorted_keys = sorted(self.randomize_settings.keys(), key=lambda key: key.replace('_', ' '))
-        left_keys = sorted_keys[::2]
-        right_keys = sorted_keys[1::2]
-
-        row = 0
-        for k in left_keys:
+        for index, k in enumerate(sorted_keys):
             cb = tk.Checkbutton(
                 win,
-                text=k.replace('_',' ').title(),
+                text=labels.get(k, k.replace('_', ' ').title()),
                 variable=self.randomize_settings[k],
                 bg=self.theme["panel"],
                 fg=self.theme["text"],
@@ -2607,29 +2699,11 @@ class App:
                 activeforeground=self.theme["text"],
                 selectcolor=self.theme["field"],
             )
-            cb.grid(row=row, column=0, sticky='w', padx=10, pady=2)
-            row += 1
-
-        row = 0
-        for k in right_keys:
-            if k not in self.randomize_settings:
-                self.randomize_settings[k] = tk.BooleanVar(value=True)
-            cb = tk.Checkbutton(
-                win,
-                text=k.replace('_',' ').title(),
-                variable=self.randomize_settings[k],
-                bg=self.theme["panel"],
-                fg=self.theme["text"],
-                activebackground=self.theme["panel"],
-                activeforeground=self.theme["text"],
-                selectcolor=self.theme["field"],
-            )
-            cb.grid(row=row, column=1, sticky='w', padx=10, pady=2)
-            row += 1
+            cb.grid(row=index // 2, column=index % 2, sticky='w', padx=10, pady=2)
 
         # Buttons
         btn_frame = tk.Frame(win, bg=self.theme["panel"])
-        btn_frame.grid(row=max(len(left_keys), len(right_keys))+1, column=0, columnspan=2, pady=10)
+        btn_frame.grid(row=(len(sorted_keys) + 1) // 2 + 1, column=0, columnspan=2, pady=10)
 
         def select_all():
             for v in self.randomize_settings.values():

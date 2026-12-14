@@ -210,6 +210,20 @@ def process_effects_on_image(app, pil_img, effect_values=None, render_scale=1.0,
     if random_factor > 0.0:
         img = effects.randomize_pixels(img, random_factor, seed=seed, render_scale=render_scale)
 
+    img = effects.swap_channels(img, effect_values.get("channel_swap", "Off"))
+
+    vhs_strength = app._effect_int(effect_values, "vhs", 0)
+    if vhs_strength > 0:
+        img = effects.vhs_tracking(img, vhs_strength, seed=seed, render_scale=render_scale)
+
+    img = effects.dither(
+        img,
+        effect_values.get("dither_mode", "Off"),
+        levels=app._effect_int(effect_values, "dither_levels", 2),
+        dot_size=app._effect_int(effect_values, "dither_size", 1),
+        render_scale=render_scale,
+    )
+
     return img
 
 

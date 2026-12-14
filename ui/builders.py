@@ -59,14 +59,14 @@ def build_header(app):
 
     tk.Label(
         title_block,
-        text="Pixelation",
-        fg=app.theme["text"],
+        text="PIXELATION",
+        fg=app.theme.get("title", app.theme["text"]),
         bg=app.theme["bg"],
-        font=("Helvetica", 20, "bold"),
+        font=("Impact", 24) if not app.is_macos else ("Helvetica", 22, "bold"),
     ).pack(anchor="w")
     tk.Label(
         title_block,
-        text="Compact glitch controls with a cleaner preview workflow.",
+        text="Loud glitch art. Break your pixels.",
         fg=app.theme["muted"],
         bg=app.theme["bg"],
         font=("Helvetica", 10),
@@ -74,6 +74,22 @@ def build_header(app):
 
     actions = tk.Frame(app.header_frame, bg=app.theme["bg"])
     actions.grid(row=0, column=1, sticky="e")
+
+    app.undo_button = tk.Button(
+        actions,
+        text="Undo",
+        command=app.undo,
+        **app._button_style(app.theme["button"]),
+    )
+    app.undo_button.pack(side=tk.LEFT, padx=(0, 4))
+
+    app.redo_button = tk.Button(
+        actions,
+        text="Redo",
+        command=app.redo,
+        **app._button_style(app.theme["button"]),
+    )
+    app.redo_button.pack(side=tk.LEFT, padx=(0, 12))
 
     app.upload_button = tk.Button(
         actions,
@@ -157,8 +173,11 @@ def build_preview_panel(app):
         font=("Helvetica", 10),
     ).pack(anchor="w", pady=(10, 0))
 
+    preview_buttons = tk.Frame(preview_body, bg=app.theme["panel"])
+    preview_buttons.pack(anchor="center", pady=(8, 0))
+
     app.fullsize_preview_button = tk.Button(
-        preview_body,
+        preview_buttons,
         text="Full Size Preview",
         command=app.open_fullsize_preview,
         bg=app.theme["button"],
@@ -168,7 +187,24 @@ def build_preview_panel(app):
         pady=4,
         cursor="hand2",
     )
-    app.fullsize_preview_button.pack(anchor="center", pady=(8, 0))
+    app.fullsize_preview_button.pack(side=tk.LEFT, padx=(0, 6))
+
+    app.compare_button = tk.Button(
+        preview_buttons,
+        text="Hold to Compare (C)",
+        bg=app.theme["button"],
+        fg=app.theme["text"],
+        relief=tk.FLAT,
+        padx=10,
+        pady=4,
+        cursor="hand2",
+    )
+    app.compare_button.bind("<ButtonPress-1>", app.show_original)
+    app.compare_button.bind("<ButtonRelease-1>", app.show_result)
+    app.compare_button.pack(side=tk.LEFT)
+
+    # Drop files on the preview (optional tkinterdnd2 library).
+    app._enable_drop_target([app.canvas, app.canvas_wrap, preview_body])
 
 
 def build_control_sidebar(app):
@@ -198,6 +234,11 @@ def build_control_sidebar(app):
     app.controls_notebook.add(app.palette_tab, text="Palette")
     app.controls_notebook.add(app.batch_tab, text="Batch")
 
+    # Each tab scrolls, so cards never get cut off on small windows.
+    app._scroll_canvases = set()
+    for name in ("edit", "glitch", "finish", "crop", "animate", "intensity", "palette", "batch"):
+        setattr(app, f"{name}_body", build_scroll_body(app, getattr(app, f"{name}_tab")))
+
     build_adjust_tab(app)
     build_glitch_tab(app)
     build_finish_tab(app)
@@ -209,11 +250,41 @@ def build_control_sidebar(app):
     app._sync_media_tabs()
 
 
-def build_adjust_tab(app):
-    app.edit_tab.grid_columnconfigure(0, weight=1)
-    app.edit_tab.grid_columnconfigure(1, weight=1)
+def build_scroll_body(app, tab):
+    """
+    Fill a notebook tab with a vertically scrolling area and return the frame
+    that cards go into. The scrollbar only shows when the content is too tall.
+    """
+    canvas = tk.Canvas(tab, bg=app.theme["bg"], highlightthickness=0, bd=0)
+    scrollbar = tk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
+    body = tk.Frame(canvas, bg=app.theme["bg"])
+    window = canvas.create_window((0, 0), window=body, anchor="nw")
+    canvas.configure(yscrollcommand=scrollbar.set)
+    canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-    app.pixelate_frame, pixelate_body = app._create_card(app.edit_tab, "Pixelate")
+    def refresh(_event=None):
+        canvas.configure(scrollregion=(0, 0, body.winfo_reqwidth(), body.winfo_reqheight()))
+        if body.winfo_reqheight() > canvas.winfo_height() > 1:
+            if not scrollbar.winfo_ismapped():
+                scrollbar.pack(side=tk.RIGHT, fill=tk.Y, before=canvas)
+        elif scrollbar.winfo_ismapped():
+            scrollbar.pack_forget()
+            canvas.yview_moveto(0)
+
+    def fit_width(event):
+        canvas.itemconfigure(window, width=event.width)
+        refresh()
+
+    body.bind("<Configure>", refresh)
+    canvas.bind("<Configure>", fit_width)
+    app._scroll_canvases.add(canvas)
+    return body
+
+def build_adjust_tab(app):
+    app.edit_body.grid_columnconfigure(0, weight=1)
+    app.edit_body.grid_columnconfigure(1, weight=1)
+
+    app.pixelate_frame, pixelate_body = app._create_card(app.edit_body, "Pixelate")
     app.pixelate_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
     app.jitter_slider = app._create_compact_slider(pixelate_body, "Row Jitter", 0, 100, app.update_effects, initial=0)
     app.block_slider = app._create_compact_slider(pixelate_body, "Block Shift", 0, 100, app.update_effects, initial=0)
@@ -229,7 +300,7 @@ def build_adjust_tab(app):
         formatter=lambda value: f"{float(value):.2f}"
     )
 
-    app.colorize_frame, colorize_body = app._create_card(app.edit_tab, "Colorize")
+    app.colorize_frame, colorize_body = app._create_card(app.edit_body, "Colorize")
     app.colorize_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
     app.hue_slider = app._create_compact_slider(colorize_body, "Hue Shift", -180, 180, app.update_colorize, initial=0)
     app.saturation_slider = app._create_compact_slider(
@@ -268,7 +339,7 @@ def build_adjust_tab(app):
     )
     app.invert_button.pack(fill=tk.X, pady=(4, 0))
 
-    app.randomize_frame, randomize_body = app._create_card(app.edit_tab, "Randomize")
+    app.randomize_frame, randomize_body = app._create_card(app.edit_body, "Randomize")
     app.randomize_frame.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
     app.randomize_button = tk.Button(
         randomize_body,
@@ -302,13 +373,32 @@ def build_adjust_tab(app):
     )
     app.randomize_settings_inline.pack(fill=tk.X, pady=(6, 0))
 
-    app.confuser_frame, confuser_body = app._create_card(app.edit_tab, "Confuser")
+    preset_row = tk.Frame(randomize_body, bg=app.theme["panel"])
+    preset_row.pack(fill=tk.X, pady=(6, 0))
+    preset_row.grid_columnconfigure(0, weight=1, uniform="preset")
+    preset_row.grid_columnconfigure(1, weight=1, uniform="preset")
+    app.save_preset_button = tk.Button(
+        preset_row,
+        text="Save Preset",
+        command=app.save_preset,
+        **app._button_style(app.theme["button"])
+    )
+    app.save_preset_button.grid(row=0, column=0, sticky="ew", padx=(0, 3))
+    app.load_preset_button = tk.Button(
+        preset_row,
+        text="Load Preset",
+        command=app.load_preset,
+        **app._button_style(app.theme["button"])
+    )
+    app.load_preset_button.grid(row=0, column=1, sticky="ew", padx=(3, 0))
+
+    app.confuser_frame, confuser_body = app._create_card(app.edit_body, "Confuser")
     app.confuser_frame.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
     app.blur_slider = app._create_compact_slider(confuser_body, "Blur", 0, 10, app.update_confuser, initial=0)
     app.color_reducer_slider = app._create_compact_slider(confuser_body, "Color Reducer", 2, 256, app.update_confuser, initial=256)
     app.legacy_color_slider = app._create_compact_slider(confuser_body, "Color Collapse", 2, 256, app.update_confuser, initial=256)
 
-    app.blend_frame, blend_body = app._create_card(app.edit_tab, "Blend")
+    app.blend_frame, blend_body = app._create_card(app.edit_body, "Blend")
     app.blend_frame.grid(row=2, column=0, columnspan=2, sticky="nsew")
     app.upload_blend_button = tk.Button(
         blend_body,
@@ -337,10 +427,10 @@ def build_adjust_tab(app):
 
 
 def build_glitch_tab(app):
-    app.glitch_tab.grid_columnconfigure(0, weight=1)
-    app.glitch_tab.grid_columnconfigure(1, weight=1)
+    app.glitch_body.grid_columnconfigure(0, weight=1)
+    app.glitch_body.grid_columnconfigure(1, weight=1)
 
-    app.bending_frame, bending_body = app._create_card(app.glitch_tab, "Bending")
+    app.bending_frame, bending_body = app._create_card(app.glitch_body, "Bending")
     app.bending_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
     tk.Label(bending_body, text="Mode", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
     app.bend_mode_menu = tk.OptionMenu(
@@ -362,7 +452,7 @@ def build_glitch_tab(app):
         initial=0,
     )
 
-    app.datamosh_frame, datamosh_body = app._create_card(app.glitch_tab, "Data Moshing")
+    app.datamosh_frame, datamosh_body = app._create_card(app.glitch_body, "Data Moshing")
     app.datamosh_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0), pady=(0, 8))
     tk.Label(datamosh_body, text="Mode", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
     app.datamosh_mode_menu = tk.OptionMenu(
@@ -385,8 +475,10 @@ def build_glitch_tab(app):
         initial=0,
     )
 
-    app.converter_frame, converter_body = app._create_card(app.glitch_tab, "Image Converter")
-    app.converter_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(0, 8))
+    build_retro_card(app)
+
+    app.converter_frame, converter_body = app._create_card(app.glitch_body, "Image Converter")
+    app.converter_frame.grid(row=2, column=0, columnspan=2, sticky="nsew", pady=(0, 8))
     tk.Label(converter_body, text="Convert To", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
     app.convert_format_menu = tk.OptionMenu(
         converter_body,
@@ -412,8 +504,8 @@ def build_glitch_tab(app):
         wraplength=320,
     ).pack(fill=tk.X, pady=(8, 0))
 
-    app.manual_blend_frame, manual_blend_body = app._create_card(app.glitch_tab, "Databend Editor")
-    app.manual_blend_frame.grid(row=2, column=0, columnspan=2, sticky="nsew")
+    app.manual_blend_frame, manual_blend_body = app._create_card(app.glitch_body, "Databend Editor")
+    app.manual_blend_frame.grid(row=3, column=0, columnspan=2, sticky="nsew")
     app.manual_blend_button = tk.Button(
         manual_blend_body,
         text="Open Databend Editor",
@@ -439,10 +531,36 @@ def build_glitch_tab(app):
     ).pack(fill=tk.X, pady=(8, 0))
 
 
-def build_finish_tab(app):
-    app.finish_tab.grid_columnconfigure(0, weight=1)
+def build_retro_card(app):
+    from engine.effects import CHANNEL_SWAPS, DITHER_MODES
 
-    app.crt_frame, crt_body = app._create_card(app.finish_tab, "CRT Finish")
+    app.retro_frame, retro_body = app._create_card(app.glitch_body, "Retro FX")
+    app.retro_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(0, 8))
+    retro_body.grid_columnconfigure(0, weight=1, uniform="retro")
+    retro_body.grid_columnconfigure(1, weight=1, uniform="retro")
+    left = tk.Frame(retro_body, bg=app.theme["panel"])
+    left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+    right = tk.Frame(retro_body, bg=app.theme["panel"])
+    right.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+
+    tk.Label(left, text="Dither", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
+    app.dither_mode_menu = tk.OptionMenu(left, app.dither_mode_var, *DITHER_MODES, command=app.update_effects)
+    app._style_option_menu(app.dither_mode_menu)
+    app.dither_mode_menu.pack(fill=tk.X, pady=(4, 8))
+    app.dither_levels_slider = app._create_compact_slider(left, "Dither Levels", 2, 6, app.update_effects, initial=2)
+    app.dither_size_slider = app._create_compact_slider(left, "Dot Size", 1, 8, app.update_effects, initial=1)
+
+    tk.Label(right, text="Channel Swap", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
+    app.channel_swap_menu = tk.OptionMenu(right, app.channel_swap_var, *CHANNEL_SWAPS, command=app.update_effects)
+    app._style_option_menu(app.channel_swap_menu)
+    app.channel_swap_menu.pack(fill=tk.X, pady=(4, 8))
+    app.vhs_slider = app._create_compact_slider(right, "VHS Tracking", 0, 100, app.update_effects, initial=0)
+
+
+def build_finish_tab(app):
+    app.finish_body.grid_columnconfigure(0, weight=1)
+
+    app.crt_frame, crt_body = app._create_card(app.finish_body, "CRT Finish")
     app.crt_frame.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
 
     crt_grid = tk.Frame(crt_body, bg=app.theme["panel"])
@@ -464,7 +582,7 @@ def build_finish_tab(app):
     app.noise_slider = app._create_compact_slider(crt_right, "Noise", 0, 100, app.update_crt, initial=0)
     app.scanline_slider = app._create_compact_slider(crt_right, "Scanlines", 0, 100, app.update_crt, initial=0)
 
-    app.export_frame, export_body = app._create_card(app.finish_tab, "Export")
+    app.export_frame, export_body = app._create_card(app.finish_body, "Export")
     app.export_frame.grid(row=1, column=0, sticky="nsew")
     tk.Label(export_body, text="Save Style", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
     app.export_compression_menu = tk.OptionMenu(
@@ -520,8 +638,8 @@ def build_finish_tab(app):
 
 
 def build_crop_tab(app):
-    app.crop_tab.grid_columnconfigure(0, weight=1)
-    app.crop_frame, crop_body = app._create_card(app.crop_tab, "Crop & Aspect")
+    app.crop_body.grid_columnconfigure(0, weight=1)
+    app.crop_frame, crop_body = app._create_card(app.crop_body, "Crop & Aspect")
     app.crop_frame.grid(row=0, column=0, sticky="nsew")
 
     crop_grid = tk.Frame(crop_body, bg=app.theme["panel"])
@@ -577,8 +695,8 @@ def build_crop_tab(app):
 
 
 def build_animation_tab(app):
-    app.animate_tab.grid_columnconfigure(0, weight=1)
-    app.animation_frame, animation_body = app._create_card(app.animate_tab, "Animation Frames")
+    app.animate_body.grid_columnconfigure(0, weight=1)
+    app.animation_frame, animation_body = app._create_card(app.animate_body, "Animation Frames")
     app.animation_frame.grid(row=0, column=0, sticky="nsew")
 
     app.animation_button_row = tk.Frame(animation_body, bg=app.theme["panel"])
@@ -636,8 +754,8 @@ def build_animation_tab(app):
 
 
 def build_intensity_tab(app):
-    app.intensity_tab.grid_columnconfigure(0, weight=1)
-    app.intensity_frame, intensity_body = app._create_card(app.intensity_tab, "Frame Intensity", app.video_status_var)
+    app.intensity_body.grid_columnconfigure(0, weight=1)
+    app.intensity_frame, intensity_body = app._create_card(app.intensity_body, "Frame Intensity", app.video_status_var)
     app.intensity_frame.grid(row=0, column=0, sticky="nsew")
 
     app.intensity_scroll_wrap = tk.Frame(
@@ -690,8 +808,8 @@ def build_intensity_tab(app):
 
 
 def build_palette_tab(app):
-    app.palette_tab.grid_columnconfigure(0, weight=1)
-    app.palette_frame, palette_body = app._create_card(app.palette_tab, "Palette", app.palette_status_var)
+    app.palette_body.grid_columnconfigure(0, weight=1)
+    app.palette_frame, palette_body = app._create_card(app.palette_body, "Palette", app.palette_status_var)
     app.palette_frame.grid(row=0, column=0, sticky="nsew")
 
     app.palette_count_slider = app._create_compact_slider(
@@ -799,9 +917,9 @@ def build_palette_tab(app):
 
 
 def build_batch_tab(app):
-    app.batch_tab.grid_columnconfigure(0, weight=1)
+    app.batch_body.grid_columnconfigure(0, weight=1)
 
-    app.batch_frame, batch_body = app._create_card(app.batch_tab, "Batch Processing")
+    app.batch_frame, batch_body = app._create_card(app.batch_body, "Batch Processing")
     app.batch_frame.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
 
     tk.Label(

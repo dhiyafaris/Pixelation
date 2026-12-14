@@ -3,6 +3,27 @@ def create_theme_presets():
     Return the available app themes.
     """
     return {
+        "Pixelation Punk": {
+            "bg": "#0a0a0c",
+            "panel": "#141418",
+            "panel_alt": "#1e1e25",
+            "panel_soft": "#26262f",
+            "border": "#ff2d8d",
+            "text": "#f5f5f7",
+            "muted": "#a9a9b8",
+            "canvas": "#050506",
+            "field": "#0e0e11",
+            "field_border": "#b8ff1f",
+            "accent": "#ff2d8d",
+            "accent_soft": "#c2156a",
+            "button": "#24242d",
+            "button_alt": "#30303b",
+            "shadow_dark": "#000000",
+            "shadow_light": "#ff2d8d",
+            # Optional colors (other themes fall back to "text"):
+            "title": "#ff2d8d",
+            "heading": "#b8ff1f",
+        },
         "Classic Gray": {
             "bg": "#c0c0c0",
             "panel": "#d4d0c8",

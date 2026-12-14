@@ -18,6 +18,11 @@ crop tools, and animation export workflows.
 - Crop tab with presets and live dimensions
 - Animation workflow with frame capture and GIF / MP4 / animated WebP export
 - Randomized control generation for rapid exploration
+- Retro FX: dithering (Bayer 4x4 / 8x8, Floyd-Steinberg), VHS tracking, RGB channel swap
+- Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)
+- Save and load presets (`.json`), including the glitch seed
+- Open files by drag and drop, or paste an image with Ctrl+V
+- "Pixelation Punk" dark theme (default), plus the classic themes in Settings
 
 ## Requirements
 

@@ -2,15 +2,89 @@ import os
 
 import imageio.v2 as imageio
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageGrab
 from tkinter import filedialog, messagebox
 
 from engine.image_object import ImageObject
 
 
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff")
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v")
+
+
 def is_video_path(path):
-    ext = os.path.splitext(path)[1].lower()
-    return ext in {".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"}
+    return os.path.splitext(path)[1].lower() in VIDEO_EXTENSIONS
+
+
+def is_supported_path(path):
+    return os.path.splitext(path)[1].lower() in IMAGE_EXTENSIONS + VIDEO_EXTENSIONS
+
+
+def _patterns(extensions):
+    return " ".join(f"*{ext}" for ext in extensions)
+
+
+def open_media_path(app, file_path):
+    """Load an image or video file, showing an error if it fails."""
+    try:
+        if is_video_path(file_path):
+            app._load_video_file(file_path)
+        else:
+            app._load_image_file(file_path)
+    except Exception as exc:
+        messagebox.showerror("Error", f"Failed to load media: {exc}")
+
+
+def enable_drop_target(app, widgets):
+    """
+    Let image/video files be dropped onto `widgets`. Does nothing if the
+    optional tkinterdnd2 library is missing or can't load on this system.
+    """
+    try:
+        from tkinterdnd2 import DND_FILES, TkinterDnD
+        TkinterDnD._require(app.root)
+    except Exception:
+        return False
+
+    def on_drop(event):
+        paths = [p for p in app.root.tk.splitlist(event.data) if is_supported_path(p)]
+        if paths:
+            # Load after the drop finishes, so the file manager isn't kept waiting.
+            app.root.after(10, lambda: open_media_path(app, paths[0]))
+        else:
+            app.root.after(10, lambda: messagebox.showerror(
+                "Unsupported File", "Drop an image (PNG, JPG, GIF, BMP, WebP, TIFF) or a video file."))
+        return event.action
+
+    for widget in widgets:
+        widget.drop_target_register(DND_FILES)
+        widget.dnd_bind("<<Drop>>", on_drop)
+    return True
+
+
+def paste_from_clipboard(app):
+    """Load an image (or a copied image file) from the clipboard."""
+    try:
+        content = ImageGrab.grabclipboard()
+    except Exception as exc:
+        messagebox.showerror("Paste", f"Couldn't read the clipboard: {exc}")
+        return
+
+    if isinstance(content, list):
+        paths = [p for p in content if isinstance(p, str) and is_supported_path(p)]
+        if paths:
+            open_media_path(app, paths[0])
+            return
+        content = None
+
+    if not isinstance(content, Image.Image):
+        messagebox.showinfo("Paste", "The clipboard doesn't contain an image.")
+        return
+
+    app._close_video_preview_window()
+    apply_loaded_media(app, "Pasted image.png", content.convert("RGBA"), is_video_mode=False)
+    # No file on disk: format detection falls back to the name above (PNG).
+    app.image_source_path = None
 
 
 def close_video_preview_window(app):
@@ -60,6 +134,7 @@ def apply_loaded_media(app, file_path, img, is_video_mode, video_fps=12.0, video
     app._update_video_action_buttons()
     app.pipeline_image = img.copy()
     app.display_image(img)
+    app.history.reset()
 
     if select_intensity_tab and is_video_mode:
         try:
@@ -73,19 +148,16 @@ def execute_upload(app):
         file_path = filedialog.askopenfilename(
             title="Select an Image or Video",
             filetypes=[
-                ("Supported Media", "*.png *.jpg *.jpeg *.gif *.bmp *.mp4 *.mov *.avi *.mkv *.webm *.m4v"),
-                ("Image Files", "*.png *.jpg *.jpeg *.gif *.bmp"),
-                ("Video Files", "*.mp4 *.mov *.avi *.mkv *.webm *.m4v"),
+                ("Supported Media", _patterns(IMAGE_EXTENSIONS + VIDEO_EXTENSIONS)),
+                ("Image Files", _patterns(IMAGE_EXTENSIONS)),
+                ("Video Files", _patterns(VIDEO_EXTENSIONS)),
             ]
         )
 
         if not file_path:
             return
 
-        if is_video_path(file_path):
-            app._load_video_file(file_path)
-        else:
-            app._load_image_file(file_path)
+        open_media_path(app, file_path)
 
     except Exception as e:
         print(f"Error loading or processing media: {e}")

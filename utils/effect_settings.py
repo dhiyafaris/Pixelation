@@ -1,0 +1,190 @@
+"""One place that knows every effect control: used by reset, undo/redo,
+presets and theme rebuilds, so a new control only has to be added here.
+"""
+
+import json
+
+# Slider attribute on the app -> default value.
+EFFECT_SLIDERS = {
+    "pixel_slider": 1.0,
+    "jitter_slider": 0,
+    "block_slider": 0,
+    "sort_slider": 0,
+    "hue_slider": 0,
+    "saturation_slider": 1.0,
+    "contrast_slider": 1.0,
+    "random_pixel_slider": 0.0,
+    "blur_slider": 0,
+    "color_reducer_slider": 256,
+    "legacy_color_slider": 256,
+    "bend_slider": 0,
+    "datamosh_slider": 0,
+    "blend_slider": 0.0,
+    "curvature_slider": 0,
+    "distortion_slider": 0,
+    "glow_slider": 0,
+    "noise_slider": 0,
+    "scanline_slider": 0,
+    "rgb_shift_slider": 0,
+    "vignette_slider": 0,
+    "dither_levels_slider": 2,
+    "dither_size_slider": 1,
+    "vhs_slider": 0,
+}
+
+# Tk variable attribute on the app -> default value.
+EFFECT_VARS = {
+    "invert_state": False,
+    "bend_mode_var": "Byte Shift",
+    "datamosh_mode_var": "AVI Style",
+    "export_compression_var": "No Compression",
+    "dither_mode_var": "Off",
+    "channel_swap_var": "Off",
+}
+
+PRESET_APP = "Pixelation"
+PRESET_VERSION = 1
+
+
+def get_effect_settings(app):
+    """Snapshot every effect control, plus the glitch seed."""
+    settings = {"seed": int(app.effect_seed)}
+    for name in EFFECT_SLIDERS:
+        if hasattr(app, name):
+            settings[name] = float(getattr(app, name).get())
+    for name in EFFECT_VARS:
+        if hasattr(app, name):
+            settings[name] = getattr(app, name).get()
+    return settings
+
+
+def set_effect_values(app, settings):
+    """Set effect controls from a snapshot, without refreshing. Unknown keys are ignored."""
+    for name in EFFECT_SLIDERS:
+        if name in settings and hasattr(app, name):
+            getattr(app, name).set(float(settings[name]))
+    for name, default in EFFECT_VARS.items():
+        if name in settings and hasattr(app, name):
+            value = settings[name]
+            getattr(app, name).set(bool(value) if isinstance(default, bool) else str(value))
+    if "seed" in settings:
+        app.effect_seed = int(settings["seed"]) & 0xFFFFFFFF
+
+
+def apply_effect_settings(app, settings, refresh=True):
+    """Set effect controls from a snapshot as one update, then refresh the preview."""
+    app.begin_bulk_update()
+    try:
+        set_effect_values(app, settings)
+    finally:
+        app.end_bulk_update(refresh=refresh)
+
+
+def default_effect_settings(app):
+    settings = dict(EFFECT_SLIDERS)
+    settings.update(EFFECT_VARS)
+    settings["seed"] = app.effect_seed
+    return settings
+
+
+# ---------------------------------------------------------------- presets
+
+def save_preset(app, file_path, name):
+    data = {
+        "app": PRESET_APP,
+        "version": PRESET_VERSION,
+        "name": name,
+        "settings": get_effect_settings(app),
+    }
+    with open(file_path, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, indent=2)
+
+
+def load_preset(file_path):
+    """Read a preset file; returns (name, settings). Raises ValueError if invalid."""
+    with open(file_path, "r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict) or data.get("app") != PRESET_APP or not isinstance(data.get("settings"), dict):
+        raise ValueError("This is not a Pixelation preset file.")
+    settings = {}
+    for key, value in data["settings"].items():
+        if key in EFFECT_SLIDERS or key == "seed":
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                settings[key] = value
+        elif key in EFFECT_VARS:
+            if isinstance(value, (str, bool)):
+                settings[key] = value
+    return str(data.get("name") or "Preset"), settings
+
+
+# ---------------------------------------------------------------- undo/redo
+
+class EffectHistory:
+    """
+    Undo/redo for effect settings. A change is recorded once the controls
+    have been still for `settle_ms`, so one slider drag is one undo step.
+    """
+
+    def __init__(self, app, limit=100, settle_ms=400):
+        self.app = app
+        self.limit = limit
+        self.settle_ms = settle_ms
+        self.undo_stack = []
+        self.redo_stack = []
+        self.current = None
+        self._job = None
+
+    def reset(self):
+        """Forget history; the current controls become the starting point."""
+        self._cancel_job()
+        self.undo_stack.clear()
+        self.redo_stack.clear()
+        self.current = get_effect_settings(self.app)
+        self.update_buttons()
+
+    def schedule_commit(self):
+        self._cancel_job()
+        self._job = self.app.root.after(self.settle_ms, self.commit)
+
+    def commit(self):
+        self._cancel_job()
+        settings = get_effect_settings(self.app)
+        if self.current is None:
+            self.current = settings
+        elif settings != self.current:
+            self.undo_stack.append(self.current)
+            del self.undo_stack[:-self.limit]
+            self.redo_stack.clear()
+            self.current = settings
+        self.update_buttons()
+
+    def undo(self):
+        self.commit()  # record a change still waiting to settle
+        if not self.undo_stack:
+            return
+        self.redo_stack.append(self.current)
+        self._restore(self.undo_stack.pop())
+
+    def redo(self):
+        self.commit()
+        if not self.redo_stack:
+            return
+        self.undo_stack.append(self.current)
+        self._restore(self.redo_stack.pop())
+
+    def _restore(self, settings):
+        self.current = settings
+        apply_effect_settings(self.app, settings, refresh=True)
+        self._cancel_job()
+        self.update_buttons()
+
+    def _cancel_job(self):
+        if self._job is not None:
+            self.app.root.after_cancel(self._job)
+            self._job = None
+
+    def update_buttons(self):
+        for attr, stack in (("undo_button", self.undo_stack), ("redo_button", self.redo_stack)):
+            button = getattr(self.app, attr, None)
+            if button is not None and button.winfo_exists():
+                button.configure(state="normal" if stack else "disabled")
