@@ -4,6 +4,7 @@ from tkinter import ttk
 from engine import effects
 from utils import export as export_helpers
 from utils.animation import LOOP_FRAME_RANGE
+from utils import version as version_info
 
 
 def build_ui_shell(app):
@@ -92,6 +93,19 @@ def build_header(app):
         bg=app.theme["bg"],
         font=app.font(10),
     ).pack(anchor="w", pady=(2, 0))
+
+    info_row = tk.Frame(title_block, bg=app.theme["bg"])
+    info_row.pack(anchor="w", padx=(4, 0), pady=(1, 0))
+    tk.Label(info_row, text=f"v{version_info.APP_VERSION}  \u2022  by {version_info.AUTHOR}  \u2022  ",
+             fg=app.theme["muted"], bg=app.theme["bg"], font=app.font(9), bd=0, padx=0).pack(side=tk.LEFT)
+    github_link = tk.Label(info_row, text="GitHub", fg=app.theme["accent"], bg=app.theme["bg"],
+                           font=app.font(9, heavy=True), cursor="hand2", bd=0, padx=0)
+    github_link.bind("<Button-1>", app.open_github)
+    github_link.pack(side=tk.LEFT)
+    app.update_label = tk.Label(info_row, fg=app.theme.get("heading", app.theme["accent"]), bg=app.theme["bg"],
+                                font=app.font(9, heavy=True), cursor="hand2", bd=0, padx=0)
+    app.update_label.bind("<Button-1>", app.open_update_page)
+    app._show_update_notice()
 
     actions = tk.Frame(app.header_frame, bg=app.theme["bg"])
     actions.grid(row=0, column=1, sticky="e")

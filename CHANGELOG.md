@@ -83,6 +83,14 @@ this file lists every change made to the original.
   in the order they run, with up/down buttons and Reset Order. The order
   is saved in presets and undo, and used by exports and video. CRT Finish
   effects always run last. The default order is unchanged.
+- Version 2.0.0. The version, author (dhiyafaris) and a GitHub link show
+  under the logo, in the window title and in a new About section in
+  Settings.
+- Update check: once a day at startup the app asks GitHub for the newest
+  Pixelation release in the background and shows "Update available" under
+  the logo when there is one (click it to open the release page).
+  Settings has a Check for Updates button and a switch to turn the
+  automatic check off. Nothing personal is sent.
 - The app remembers the theme, save folder, last opened folder and window
   size/position (or maximized state) between runs, in a `settings.json`
   file in the user's config folder.
