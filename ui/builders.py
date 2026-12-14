@@ -62,14 +62,14 @@ def build_header(app):
         text="PIXELATION",
         fg=app.theme.get("title", app.theme["text"]),
         bg=app.theme["bg"],
-        font=("Impact", 24) if not app.is_macos else ("Helvetica", 22, "bold"),
+        font=app.font(24, heavy=True),
     ).pack(anchor="w")
     tk.Label(
         title_block,
         text="Loud glitch art. Break your pixels.",
         fg=app.theme["muted"],
         bg=app.theme["bg"],
-        font=("Helvetica", 10),
+        font=app.font(10),
     ).pack(anchor="w", pady=(2, 0))
 
     actions = tk.Frame(app.header_frame, bg=app.theme["bg"])
@@ -140,7 +140,7 @@ def build_preview_panel(app):
         textvariable=app.preview_title_var,
         fg=app.theme["text"],
         bg=app.theme["panel"],
-        font=("Helvetica", 13, "bold"),
+        font=app.font(13, heavy=True),
         anchor="w",
     ).pack(anchor="w")
 
@@ -151,9 +151,9 @@ def build_preview_panel(app):
         bd=2,
         highlightthickness=0,
     )
-    app.canvas_wrap.configure(width=430, height=430)
+    # Minimum size; the preview grows to fill the card (packed last, below).
+    app.canvas_wrap.configure(width=300, height=300)
     app.canvas_wrap.pack_propagate(False)
-    app.canvas_wrap.pack(pady=(10, 0), anchor="center")
 
     app.canvas = tk.Canvas(
         app.canvas_wrap,
@@ -164,17 +164,22 @@ def build_preview_panel(app):
         highlightthickness=0,
     )
     app.canvas.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+    app.canvas.bind("<Configure>", app._on_preview_resize)
+
+    # Buttons and hint are packed at the bottom first, so they always stay
+    # visible and the preview takes whatever height is left.
+    preview_buttons = tk.Frame(preview_body, bg=app.theme["panel"])
+    preview_buttons.pack(side=tk.BOTTOM, anchor="center", pady=(8, 0))
 
     tk.Label(
         preview_body,
         text="Live preview updates automatically while you tweak controls.",
         fg=app.theme["muted"],
         bg=app.theme["panel"],
-        font=("Helvetica", 10),
-    ).pack(anchor="w", pady=(10, 0))
+        font=app.font(10),
+    ).pack(side=tk.BOTTOM, anchor="w", pady=(10, 0))
 
-    preview_buttons = tk.Frame(preview_body, bg=app.theme["panel"])
-    preview_buttons.pack(anchor="center", pady=(8, 0))
+    app.canvas_wrap.pack(fill=tk.BOTH, expand=True, pady=(10, 0))
 
     app.fullsize_preview_button = tk.Button(
         preview_buttons,

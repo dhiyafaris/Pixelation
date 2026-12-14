@@ -35,12 +35,21 @@ this file lists every change made to the original.
   video frame.
 - "Pixelation Punk" theme (black, hot pink, acid green), now the default;
   new header title and tagline.
+- "Light" and "Black & Yellow" themes.
+- Bold, easy-to-read font across the whole app (Segoe UI Semibold, with
+  Segoe UI Black for titles and headings; bold Helvetica Neue or DejaVu Sans
+  on macOS / Linux).
+- The preview grows with the window and re-renders when it is resized.
 - Control tabs scroll, so cards are no longer cut off on small windows.
 - "New Glitch Seed" button (Randomize card) to roll a new random pattern
   without changing any slider. Randomize Effects also rolls a new seed.
 - Capturing an animation frame rolls a new seed, so frames don't repeat.
 
 ### Changed
+- Removed the original themes (Classic Gray, XP Blue, Olive Retro,
+  Windows 98 Beige, Dark Retro, Terminal Green).
+- Disabled buttons now look disabled on Windows (e.g. Undo with nothing to undo).
+- Card subtitles wrap at the card's width instead of a fixed width.
 - All effect controls are listed once (`utils/effect_settings.py`) and
   shared by reset, undo/redo, presets and theme switching, replacing three
   separate hand-written lists in `main.py`.

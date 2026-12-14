@@ -22,7 +22,7 @@ crop tools, and animation export workflows.
 - Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)
 - Save and load presets (`.json`), including the glitch seed
 - Open files by drag and drop, or paste an image with Ctrl+V
-- "Pixelation Punk" dark theme (default), plus the classic themes in Settings
+- Three themes in Settings: Pixelation Punk (default), Light, Black & Yellow
 
 ## Requirements
 

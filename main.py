@@ -92,7 +92,8 @@ class App:
         self.datamosh_mode_var = tk.StringVar(value="AVI Style")
         self.dither_mode_var = tk.StringVar(value="Off")
         self.channel_swap_var = tk.StringVar(value="Off")
-        self.theme_name_var = tk.StringVar(value="Pixelation Punk")
+        self.fonts = ui_theme.setup_fonts(self.root)
+        self.theme_name_var = tk.StringVar(value=ui_theme.DEFAULT_THEME)
         self.invert_state = tk.BooleanVar(value=False)
         self.folder_path = tk.StringVar()
         self.blend_filename_var = tk.StringVar(value="No file")
@@ -112,6 +113,13 @@ class App:
         self._render_empty_preview()
         self.history.reset()
         self._bind_shortcuts()
+
+    def font(self, size=10, heavy=False):
+        """
+        The app font at `size`; heavy=True for titles and headings.
+        """
+        family, weight = self.fonts["heavy" if heavy else "body"]
+        return (family, size, weight)
 
     def _create_theme_presets(self):
         """
@@ -363,11 +371,11 @@ class App:
             text=title,
             fg=self.theme.get("heading", self.theme["text"]),
             bg=self.theme["panel"],
-            font=("Helvetica", 11, "bold")
+            font=self.font(11, heavy=True)
         ).pack(anchor="w")
 
         if subtitle is not None:
-            tk.Label(
+            subtitle_label = tk.Label(
                 header,
                 textvariable=subtitle if isinstance(subtitle, tk.Variable) else None,
                 text=subtitle if not isinstance(subtitle, tk.Variable) else None,
@@ -375,7 +383,10 @@ class App:
                 bg=self.theme["panel"],
                 justify=tk.LEFT,
                 wraplength=340
-            ).pack(anchor="w", pady=(3, 0))
+            )
+            subtitle_label.pack(anchor="w", pady=(3, 0))
+            # Wrap at the card's real width instead of a fixed 340px.
+            header.bind("<Configure>", lambda e, lbl=subtitle_label: lbl.configure(wraplength=max(120, e.width - 4)))
 
         body = tk.Frame(card, bg=self.theme["panel"])
         body.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 12))
@@ -697,14 +708,14 @@ class App:
             canvas_height / 2 - 12,
             text="No image loaded",
             fill=self.theme["text"],
-            font=("Helvetica", 16, "bold")
+            font=self.font(16, heavy=True)
         )
         self.canvas.create_text(
             canvas_width / 2,
             canvas_height / 2 + 16,
             text="Upload a file to start editing.",
             fill=self.theme["muted"],
-            font=("Helvetica", 11)
+            font=self.font(11)
         )
 
     def _update_preview_metadata(self, rendered_size=None):
@@ -742,10 +753,15 @@ class App:
             foreground = "#11131a"
             active_background = "#c6c1b8" if background != "#dbe7f7" else "#c8d8f2"
             disabled_foreground = "#5f6776"
+        elif background == self.theme["accent_soft"]:
+            # Main action button (e.g. Save As): accent color with matching text.
+            foreground = self.theme.get("accent_text", self.theme["text"])
+            active_background = self.theme["accent"]
+            disabled_foreground = self.theme["muted"]
         else:
             foreground = self.theme["text"]
             active_background = self.theme["panel_alt"]
-            disabled_foreground = foreground
+            disabled_foreground = self.theme["muted"]
 
         return {
             "bg": background,
@@ -937,7 +953,7 @@ class App:
                 fg=self.theme["text"],
                 bg=self.theme["panel"],
                 anchor="w",
-                font=("Helvetica", 10, "bold"),
+                font=self.font(10, heavy=True),
             ).pack(fill=tk.X, padx=8, pady=(8, 4))
 
             body = tk.Frame(section, bg=self.theme["panel"])
@@ -2413,7 +2429,7 @@ class App:
             + (f"  (displayed at {disp_w} × {disp_h} px)" if scale < 1.0 else ""),
             fg=self.theme["muted"],
             bg=self.theme["bg"],
-            font=("Helvetica", 10),
+            font=self.font(10),
         )
         size_label.pack(pady=(0, 8))
 
@@ -2445,6 +2461,13 @@ class App:
         self.canvas.delete("all")
         self.canvas.create_image(canvas_width/2, canvas_height/2, anchor=tk.CENTER, image=self.tk_img)
         self._update_preview_metadata(rendered_size=img.size)
+
+    def _on_preview_resize(self, _event=None):
+        """
+        Re-render the preview at the new size when the window is resized.
+        """
+        if self.image_object is not None and not self._comparing:
+            self.request_preview_update()
 
     def _bind_shortcuts(self):
         """
