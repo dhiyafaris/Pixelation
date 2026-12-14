@@ -68,6 +68,15 @@ this file lists every change made to the original.
   angle. Included in Randomize (off by default), presets, undo and the
   video Intensity tab (thresholds and angle). The original Pixel Sort
   slider is unchanged, so existing presets look the same.
+- Style tab with three cards:
+  - Color Looks: Gradient Map (Thermal, Night Vision, Duotone Red /
+    Yellow, Cyberpunk, Toxic, Sunset, Ice, Gold) with an amount slider,
+    and Palette Map (1-Bit, Game Boy, CGA, PICO-8, Commodore 64).
+  - Print & Text: Halftone (mono ink or color dots) and ASCII art (mono or
+    color), each with a cell size.
+  - Glow & Film: Neon Edges, Film Grain and Light Leak.
+  The export matches the preview; included in Randomize (off by default),
+  presets, undo and the video Intensity tab.
 - The app remembers the theme, save folder, last opened folder and window
   size/position (or maximized state) between runs, in a `settings.json`
   file in the user's config folder.
@@ -81,7 +90,7 @@ this file lists every change made to the original.
   (Save As, Randomize Effects, Run Batch...), an accent-filled active tab,
   "PIXEL" in the accent color in the title, and themed progress bars.
   The Light theme keeps the classic look.
-- Sidebar tabs are slightly narrower so all nine fit at the smallest
+- Sidebar tabs are slightly narrower so all ten fit at the smallest
   window size.
 - The Retro FX card uses the same two-column and menu helpers as the
   Distort tab instead of its own copy.

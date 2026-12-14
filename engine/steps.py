@@ -150,6 +150,32 @@ CORE_STEPS = (
                    img, value_int(v, "vhs"), seed=ctx.seed, render_scale=ctx.render_scale),
                active=lambda v: value_int(v, "vhs") > 0),
     EffectStep("dither", "Dither", _dither),
+    # Style tab
+    EffectStep("neon", "Neon Edges",
+               lambda img, v, ctx: effects.neon_edges(img, value_int(v, "neon"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "neon") > 0),
+    EffectStep("gmap", "Gradient Map",
+               lambda img, v, ctx: effects.gradient_map(img, v.get("gmap_mode", "Off"), value_int(v, "gmap", 100)),
+               active=lambda v: v.get("gmap_mode", "Off") != "Off" and value_int(v, "gmap", 100) > 0),
+    EffectStep("palette_map", "Palette Map",
+               lambda img, v, ctx: effects.palette_map(img, v.get("palette_map", "Off")),
+               active=lambda v: v.get("palette_map", "Off") != "Off"),
+    EffectStep("halftone", "Halftone",
+               lambda img, v, ctx: effects.halftone(
+                   img, value_int(v, "halftone"), v.get("halftone_mode", "Mono"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "halftone") > 0),
+    EffectStep("ascii", "ASCII",
+               lambda img, v, ctx: effects.ascii_art(
+                   img, value_int(v, "ascii"), v.get("ascii_mode", "Mono"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "ascii") > 0),
+    EffectStep("leak", "Light Leak",
+               lambda img, v, ctx: effects.light_leak(
+                   img, value_int(v, "leak"), seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "leak") > 0),
+    EffectStep("grain", "Film Grain",
+               lambda img, v, ctx: effects.film_grain(
+                   img, value_int(v, "grain"), seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "grain") > 0),
 )
 
 

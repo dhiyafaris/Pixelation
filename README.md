@@ -23,6 +23,9 @@ crop tools, and animation export workflows.
   shuffle / rotate, JPEG generation loss, bit crush / XOR, interlace
 - Pixel Sort Pro: threshold-based sorting by brightness, hue, saturation or
   a color channel, at any angle, with an optional maximum span
+- Style tab: gradient maps (Thermal, Night Vision, duotones and more),
+  retro palettes (Game Boy, CGA, PICO-8, C64, 1-bit), halftone, ASCII art,
+  neon edges, film grain and light leaks
 - Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)
 - Save and load presets (`.json`), including the glitch seed
 - Open files by drag and drop, or paste an image with Ctrl+V

@@ -102,6 +102,10 @@ class App:
         self.tile_mode_var = tk.StringVar(value="Shuffle")
         self.xor_mode_var = tk.StringVar(value="Off")
         self.psort_mode_var = tk.StringVar(value="Off")
+        self.gmap_mode_var = tk.StringVar(value="Off")
+        self.palette_map_var = tk.StringVar(value="Off")
+        self.halftone_mode_var = tk.StringVar(value="Mono")
+        self.ascii_mode_var = tk.StringVar(value="Mono")
         self.fonts = ui_theme.setup_fonts(self.root)
         self.themes = self._create_theme_presets()
         saved = app_config.load_config()
@@ -843,6 +847,7 @@ class App:
             'curvature', 'distortion', 'glow', 'noise', 'rgb_shift', 'scanlines', 'vignette',
             'compression', 'dither', 'vhs', 'channel_swap',
             'wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace', 'psort',
+            'gmap', 'palette_map', 'halftone', 'neon', 'grain', 'leak', 'ascii',
         ]
         defaults = {key: True for key in keys}
         defaults['random_pixels'] = False
@@ -853,7 +858,8 @@ class App:
         defaults['dither'] = False
         defaults['vhs'] = False
         defaults['channel_swap'] = False
-        for key in ('wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace', 'psort'):
+        for key in ('wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace', 'psort',
+                    'gmap', 'palette_map', 'halftone', 'neon', 'grain', 'leak', 'ascii'):
             defaults[key] = False
         return {key: tk.BooleanVar(value=defaults[key]) for key in keys}
 
@@ -893,6 +899,10 @@ class App:
             "psort_low": {"label": "Sort Low Threshold", "default": 60.0, "min": 0.0, "max": 255.0, "type": "int"},
             "psort_high": {"label": "Sort High Threshold", "default": 200.0, "min": 0.0, "max": 255.0, "type": "int"},
             "psort_angle": {"label": "Sort Angle", "default": 0.0, "min": 0.0, "max": 359.0, "type": "int"},
+            "gmap": {"label": "Gradient Map", "default": 100.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "neon": {"label": "Neon Edges", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "grain": {"label": "Film Grain", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "leak": {"label": "Light Leak", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
         }
 
     def _collect_effect_values(self):
@@ -947,6 +957,16 @@ class App:
             "psort_high": float(self.psort_high_slider.get()),
             "psort_angle": float(self.psort_angle_slider.get()),
             "psort_span": float(self.psort_span_slider.get()),
+            "gmap_mode": self.gmap_mode_var.get(),
+            "gmap": float(self.gmap_slider.get()),
+            "palette_map": self.palette_map_var.get(),
+            "halftone": float(self.halftone_slider.get()),
+            "halftone_mode": self.halftone_mode_var.get(),
+            "neon": float(self.neon_slider.get()),
+            "grain": float(self.grain_slider.get()),
+            "leak": float(self.leak_slider.get()),
+            "ascii": float(self.ascii_slider.get()),
+            "ascii_mode": self.ascii_mode_var.get(),
         }
 
     def _get_active_video_effect_keys(self, effect_values=None):
@@ -2783,6 +2803,25 @@ class App:
                 self.psort_angle_slider.set(random.choice([0, 0, 90, 180, 270, random.randint(0, 359)]))
                 self.psort_span_slider.set(random.choice([0, random.randint(20, 300)]))
 
+            # Style
+            if get('gmap'):
+                self.gmap_mode_var.set(random.choice(list(image_effects.GRADIENTS)))
+                self.gmap_slider.set(random.randint(40, 100))
+            if get('palette_map'):
+                self.palette_map_var.set(random.choice(list(image_effects.PALETTES)))
+            if get('halftone'):
+                self.halftone_slider.set(random.choice([0, random.randint(4, 16)]))
+                self.halftone_mode_var.set(random.choice(image_effects.HALFTONE_MODES))
+            if get('neon'):
+                self.neon_slider.set(random.randint(0, 80))
+            if get('grain'):
+                self.grain_slider.set(random.randint(0, 50))
+            if get('leak'):
+                self.leak_slider.set(random.randint(0, 70))
+            if get('ascii'):
+                self.ascii_slider.set(random.choice([0, random.randint(6, 14)]))
+                self.ascii_mode_var.set(random.choice(image_effects.ASCII_MODES))
+
             # Blend
             if get('blend') and hasattr(self, 'blend_slider'):
                 self.blend_slider.set(random.uniform(0.0, 1.0))
@@ -2821,7 +2860,8 @@ class App:
         # Layout checkboxes in two columns, alphabetically
         labels = {"vhs": "VHS Tracking", "rgb_shift": "RGB Shift", "jpeg_loss": "JPEG Loss",
                   "bit_crush": "Bit Crush / XOR", "drag": "Pixel Drag", "tile": "Tile Shuffle",
-                  "psort": "Pixel Sort Pro"}
+                  "psort": "Pixel Sort Pro", "gmap": "Gradient Map", "palette_map": "Palette Map",
+                  "neon": "Neon Edges", "grain": "Film Grain", "leak": "Light Leak", "ascii": "ASCII"}
         sorted_keys = sorted(self.randomize_settings.keys(), key=lambda key: key.replace('_', ' '))
         for index, k in enumerate(sorted_keys):
             cb = tk.Checkbutton(

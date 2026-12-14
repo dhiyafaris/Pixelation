@@ -43,6 +43,12 @@ EFFECT_SLIDERS = {
     "psort_high_slider": 200,
     "psort_angle_slider": 0,
     "psort_span_slider": 0,
+    "gmap_slider": 100,
+    "halftone_slider": 0,
+    "neon_slider": 0,
+    "grain_slider": 0,
+    "leak_slider": 0,
+    "ascii_slider": 0,
 }
 
 # Tk variable attribute on the app -> default value.
@@ -59,6 +65,10 @@ EFFECT_VARS = {
     "tile_mode_var": "Shuffle",
     "xor_mode_var": "Off",
     "psort_mode_var": "Off",
+    "gmap_mode_var": "Off",
+    "palette_map_var": "Off",
+    "halftone_mode_var": "Mono",
+    "ascii_mode_var": "Mono",
 }
 
 PRESET_APP = "Pixelation"

@@ -34,6 +34,19 @@ from engine.effects.compression import apply_export_compression
 from engine.effects.palette import extract_palette
 from engine.effects.retro import dither, vhs_tracking, swap_channels, DITHER_MODES, CHANNEL_SWAPS
 from engine.effects.pixel_sort import pixel_sort, SORT_BY
+from engine.effects.style import (
+    gradient_map,
+    palette_map,
+    halftone,
+    neon_edges,
+    film_grain,
+    light_leak,
+    ascii_art,
+    GRADIENTS,
+    PALETTES,
+    HALFTONE_MODES,
+    ASCII_MODES,
+)
 from engine.effects.distort import (
     wave,
     pixel_drag,

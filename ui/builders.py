@@ -41,7 +41,7 @@ def configure_notebook_style(app):
         "Weird.TNotebook.Tab",
         background=app.theme["panel"],
         foreground=app.theme["text"],
-        padding=(8, 6),
+        padding=(6, 6),
         borderwidth=1,
         relief="raised",
         focuscolor=app.theme["panel"],
@@ -238,6 +238,7 @@ def build_control_sidebar(app):
     app.edit_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.glitch_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.distort_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
+    app.style_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.finish_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.crop_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.animate_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
@@ -248,6 +249,7 @@ def build_control_sidebar(app):
     app.controls_notebook.add(app.edit_tab, text="Adjust")
     app.controls_notebook.add(app.glitch_tab, text="Glitch")
     app.controls_notebook.add(app.distort_tab, text="Distort")
+    app.controls_notebook.add(app.style_tab, text="Style")
     app.controls_notebook.add(app.finish_tab, text="Finish")
     app.controls_notebook.add(app.crop_tab, text="Crop")
     app.controls_notebook.add(app.animate_tab, text="Animate")
@@ -257,12 +259,13 @@ def build_control_sidebar(app):
 
     # Each tab scrolls, so cards never get cut off on small windows.
     app._scroll_canvases = set()
-    for name in ("edit", "glitch", "distort", "finish", "crop", "animate", "intensity", "palette", "batch"):
+    for name in ("edit", "glitch", "distort", "style", "finish", "crop", "animate", "intensity", "palette", "batch"):
         setattr(app, f"{name}_body", build_scroll_body(app, getattr(app, f"{name}_tab")))
 
     build_adjust_tab(app)
     build_glitch_tab(app)
     build_distort_tab(app)
+    build_style_tab(app)
     build_finish_tab(app)
     build_crop_tab(app)
     build_animation_tab(app)
@@ -627,6 +630,35 @@ def build_distort_tab(app):
     app.psort_span_slider = slider(left, "Max Span (0 = no limit)", 0, 500, update, initial=0)
     app.psort_low_slider = slider(right, "Low Threshold", 0, 255, update, initial=60)
     app.psort_high_slider = slider(right, "High Threshold", 0, 255, update, initial=200)
+
+
+def build_style_tab(app):
+    app.style_body.grid_columnconfigure(0, weight=1)
+    slider = app._create_compact_slider
+    update = app.update_effects
+
+    color_card, color_body = app._create_card(app.style_body, "Color Looks",
+                                              "Recolor by brightness, or snap to a retro palette.")
+    color_card.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+    left, right = _two_columns(app, color_body)
+    _option_menu(app, left, "Gradient Map", app.gmap_mode_var, list(effects.GRADIENTS))
+    app.gmap_slider = slider(left, "Gradient Amount", 0, 100, update, initial=100)
+    _option_menu(app, right, "Palette Map", app.palette_map_var, list(effects.PALETTES))
+
+    print_card, print_body = app._create_card(app.style_body, "Print & Text")
+    print_card.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+    left, right = _two_columns(app, print_body)
+    _option_menu(app, left, "Halftone Ink", app.halftone_mode_var, effects.HALFTONE_MODES)
+    app.halftone_slider = slider(left, "Halftone Dot Size (0 = off)", 0, 30, update, initial=0)
+    _option_menu(app, right, "ASCII Color", app.ascii_mode_var, effects.ASCII_MODES)
+    app.ascii_slider = slider(right, "ASCII Cell Size (0 = off)", 0, 24, update, initial=0)
+
+    film_card, film_body = app._create_card(app.style_body, "Glow & Film")
+    film_card.grid(row=2, column=0, sticky="nsew")
+    left, right = _two_columns(app, film_body)
+    app.neon_slider = slider(left, "Neon Edges", 0, 100, update, initial=0)
+    app.grain_slider = slider(right, "Film Grain", 0, 100, update, initial=0)
+    app.leak_slider = slider(right, "Light Leak", 0, 100, update, initial=0)
 
 
 def build_finish_tab(app):
