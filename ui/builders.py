@@ -46,11 +46,27 @@ def configure_notebook_style(app):
         relief="raised",
         focuscolor=app.theme["panel"],
     )
-    style.map(
-        "Weird.TNotebook.Tab",
-        background=[("selected", app.theme["panel_alt"]), ("active", app.theme["panel_soft"])],
-        foreground=[("selected", app.theme["text"]), ("active", app.theme["text"])],
+    style.configure(
+        "Horizontal.TProgressbar",
+        troughcolor=app.theme["panel_alt"],
+        background=app.theme["accent"],
+        bordercolor=app.theme["border"],
     )
+    if app.theme.get("flat"):
+        style.configure("Weird.TNotebook.Tab", background=app.theme["bg"], relief="flat",
+                        bordercolor=app.theme["line"], lightcolor=app.theme["line"],
+                        darkcolor=app.theme["line"])
+        style.map(
+            "Weird.TNotebook.Tab",
+            background=[("selected", app.theme["accent"]), ("active", app.theme["panel_soft"])],
+            foreground=[("selected", app.theme["accent_text"]), ("active", app.theme["text"])],
+        )
+    else:
+        style.map(
+            "Weird.TNotebook.Tab",
+            background=[("selected", app.theme["panel_alt"]), ("active", app.theme["panel_soft"])],
+            foreground=[("selected", app.theme["text"]), ("active", app.theme["text"])],
+        )
 
 
 def build_header(app):
@@ -61,13 +77,14 @@ def build_header(app):
     title_block = tk.Frame(app.header_frame, bg=app.theme["bg"])
     title_block.grid(row=0, column=0, sticky="w")
 
-    tk.Label(
-        title_block,
-        text="PIXELATION",
-        fg=app.theme.get("title", app.theme["text"]),
-        bg=app.theme["bg"],
-        font=app.font(24, heavy=True),
-    ).pack(anchor="w")
+    title_row = tk.Frame(title_block, bg=app.theme["bg"])
+    title_row.pack(anchor="w")
+    # Flat themes write "PIXEL" in the accent color and "ATION" in the text color.
+    parts = [("PIXEL", app.theme["accent"]), ("ATION", app.theme["text"])] if app.theme.get("flat") \
+        else [("PIXELATION", app.theme.get("title", app.theme["text"]))]
+    for text, color in parts:
+        tk.Label(title_row, text=text, fg=color, bg=app.theme["bg"], font=app.font(24, heavy=True),
+                 bd=0, padx=0).pack(side=tk.LEFT)
     tk.Label(
         title_block,
         text="Loud glitch art. Break your pixels.",
@@ -185,28 +202,21 @@ def build_preview_panel(app):
 
     app.canvas_wrap.pack(fill=tk.BOTH, expand=True, pady=(10, 0))
 
+    small_button = dict(app._button_style(app.theme["button"]), padx=10, pady=4, cursor="hand2")
+    if not app.theme.get("flat"):
+        small_button["relief"] = tk.FLAT
     app.fullsize_preview_button = tk.Button(
         preview_buttons,
         text="Full Size Preview",
         command=app.open_fullsize_preview,
-        bg=app.theme["button"],
-        fg=app.theme["text"],
-        relief=tk.FLAT,
-        padx=10,
-        pady=4,
-        cursor="hand2",
+        **small_button
     )
     app.fullsize_preview_button.pack(side=tk.LEFT, padx=(0, 6))
 
     app.compare_button = tk.Button(
         preview_buttons,
         text="Hold to Compare (C)",
-        bg=app.theme["button"],
-        fg=app.theme["text"],
-        relief=tk.FLAT,
-        padx=10,
-        pady=4,
-        cursor="hand2",
+        **small_button
     )
     app.compare_button.bind("<ButtonPress-1>", app.show_original)
     app.compare_button.bind("<ButtonRelease-1>", app.show_result)
@@ -357,7 +367,7 @@ def build_adjust_tab(app):
         randomize_body,
         text="Randomize Effects",
         command=app.randomize_effects,
-        **app._button_style(app.theme["button"])
+        **app._button_style(app.theme["accent_soft"] if app.theme.get("flat") else app.theme["button"])
     )
     app.randomize_button.pack(fill=tk.X)
     app.reroll_seed_button = tk.Button(

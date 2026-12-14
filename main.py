@@ -20,6 +20,7 @@ from utils import effect_settings as settings_helpers
 from utils import app_config
 from ui import builders as ui_builders
 from ui import theme as ui_theme
+from ui.widgets import FlatSlider
 from imageconvert import ImageConvert
 
 class App:
@@ -405,13 +406,12 @@ class App:
         """
         Create a classic desktop group container and return the card plus its body frame.
         """
-        card = tk.Frame(
-            parent,
-            bg=self.theme["panel"],
-            relief=tk.RAISED,
-            bd=2,
-            highlightthickness=0,
-        )
+        if self.theme.get("flat"):
+            outline = {"relief": tk.FLAT, "bd": 0, "highlightthickness": 1,
+                       "highlightbackground": self.theme["line"], "highlightcolor": self.theme["line"]}
+        else:
+            outline = {"relief": tk.RAISED, "bd": 2, "highlightthickness": 0}
+        card = tk.Frame(parent, bg=self.theme["panel"], **outline)
         if stretch:
             card.grid_propagate(True)
 
@@ -659,13 +659,28 @@ class App:
         scale_var.trace_add("write", sync_label)
         self._slider_value_bindings.append((scale_var, value_var))
 
-        scale = tk.Scale(
-            row,
+        scale = self._make_slider(row, from_, to, command, resolution=resolution, variable=scale_var)
+        scale.pack(fill=tk.X, pady=(3, 0))
+        scale.set(initial)
+        return scale
+
+    def _make_slider(self, parent, from_, to, command, resolution=1, variable=None):
+        """
+        A horizontal slider in the current theme's style.
+        """
+        if self.theme.get("flat"):
+            return FlatSlider(
+                parent, from_=from_, to=to, resolution=resolution, variable=variable, command=command,
+                fill=self.theme["accent"], track=self.theme["panel_alt"],
+                line=self.theme.get("line", self.theme["border"]), bg=self.theme["panel"],
+            )
+        return tk.Scale(
+            parent,
             from_=from_,
             to=to,
             resolution=resolution,
             orient=tk.HORIZONTAL,
-            variable=scale_var,
+            variable=variable,
             showvalue=False,
             bg=self.theme["panel"],
             fg=self.theme["text"],
@@ -678,9 +693,6 @@ class App:
             width=10,
             command=command,
         )
-        scale.pack(fill=tk.X, pady=(3, 0))
-        scale.set(initial)
-        return scale
 
     def _crop_var(self, edge):
         return {
@@ -723,24 +735,7 @@ class App:
         entry.bind("<Return>", lambda _event: self.commit_crop_entry(edge))
         entry.bind("<FocusOut>", lambda _event: self.commit_crop_entry(edge))
 
-        slider = tk.Scale(
-            container,
-            from_=0,
-            to=0,
-            resolution=1,
-            orient=tk.HORIZONTAL,
-            bg=self.theme["panel"],
-            fg=self.theme["text"],
-            troughcolor=self.theme["button_alt"],
-            activebackground=self.theme["accent"],
-            highlightthickness=0,
-            bd=1,
-            relief=tk.FLAT,
-            sliderlength=18,
-            width=10,
-            showvalue=False,
-            command=lambda _value: self.update_crop(edge)
-        )
+        slider = self._make_slider(container, 0, 0, lambda _value: self.update_crop(edge))
         slider.pack(fill=tk.X, pady=(4, 0))
         slider.set(0)
         return slider, entry
@@ -814,7 +809,7 @@ class App:
             active_background = self.theme["panel_alt"]
             disabled_foreground = self.theme["muted"]
 
-        return {
+        style = {
             "bg": background,
             "fg": foreground,
             "activebackground": active_background,
@@ -827,6 +822,14 @@ class App:
             "padx": 12,
             "pady": 8,
         }
+        if self.theme.get("flat") and not self.is_macos:
+            # Main buttons are solid accent; the others get a thin outline.
+            # (Windows ignores the highlight border on buttons; a groove shows.)
+            if background == self.theme["accent_soft"]:
+                style.update(bd=0, relief=tk.FLAT)
+            else:
+                style.update(bd=2, relief=tk.GROOVE)
+        return style
 
     def _create_randomize_settings(self):
         """

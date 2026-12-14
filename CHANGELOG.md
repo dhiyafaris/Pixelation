@@ -68,6 +68,12 @@ this file lists every change made to the original.
 ### Changed
 - The effect engine is now a list of self-contained effect steps
   (`engine/steps.py`) instead of one long function. Output is unchanged.
+- New flat look for the Pixelation Punk and Black & Yellow themes: thin
+  grey outlines instead of raised 3D edges, sliders with a filled accent
+  track and square thumb (`ui/widgets.py`), solid accent main buttons
+  (Save As, Randomize Effects, Run Batch...), an accent-filled active tab,
+  "PIXEL" in the accent color in the title, and themed progress bars.
+  The Light theme keeps the classic look.
 - Sidebar tabs are slightly narrower so all nine fit at the smallest
   window size.
 - The Retro FX card uses the same two-column and menu helpers as the
