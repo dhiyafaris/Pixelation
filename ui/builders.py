@@ -277,6 +277,13 @@ def build_adjust_tab(app):
         **app._button_style(app.theme["button"])
     )
     app.randomize_button.pack(fill=tk.X)
+    app.reroll_seed_button = tk.Button(
+        randomize_body,
+        text="New Glitch Seed",
+        command=app.reroll_glitch_seed,
+        **app._button_style(app.theme["button_alt"])
+    )
+    app.reroll_seed_button.pack(fill=tk.X, pady=(6, 0))
     app.random_pixel_slider = app._create_compact_slider(
         randomize_body,
         "Random Pixels",

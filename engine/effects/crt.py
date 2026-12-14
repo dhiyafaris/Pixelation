@@ -1,6 +1,8 @@
 import numpy as np
 from PIL import Image, ImageFilter
 
+from engine.effects.seeded import make_rng, reference_index_maps
+
 
 def apply_horizontal_distortion(image, strength):
     """
@@ -81,10 +83,11 @@ def apply_phosphor_glow(image, strength, render_scale=1.0):
     return Image.blend(base, glow, min(0.55, amount * 0.55)).convert(image.mode)
 
 
-def apply_static_noise(image, strength):
+def apply_static_noise(image, strength, seed=0, render_scale=1.0):
     """
     Add RGB noise like CRT static.
     strength: 0-100.
+    Noise grain is drawn at preview size, so the export matches the preview.
     """
     if image is None or strength <= 0:
         return image
@@ -94,7 +97,9 @@ def apply_static_noise(image, strength):
         return image
 
     amplitude = 5.0 + (strength / 100.0) * 35.0
-    noise = np.random.normal(0.0, amplitude, size=arr[..., :3].shape)
+    rows, cols, ref_h, ref_w = reference_index_maps(arr.shape[0], arr.shape[1], render_scale)
+    noise = make_rng(seed, 5).normal(0.0, amplitude, size=(ref_h, ref_w, 3)).astype(np.float32)
+    noise = noise[rows][:, cols]
     arr[..., :3] += noise
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8), mode=image.mode)
 

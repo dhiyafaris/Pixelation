@@ -1,10 +1,8 @@
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
-import colorsys
+from tkinter import filedialog, messagebox, simpledialog
 import os
-import struct
 from io import BytesIO
-from PIL import Image, ImageFile, ImageTk, ImageOps
+from PIL import Image, ImageFile, ImageTk
 import numpy as np
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -17,6 +15,7 @@ from utils import export as export_helpers
 from utils import palette as palette_helpers
 from utils import animation as animation_helpers
 from utils import crop as crop_helpers
+from utils import video_export as video_export_helpers
 from ui import builders as ui_builders
 from ui import theme as ui_theme
 from imageconvert import ImageConvert
@@ -35,6 +34,7 @@ class App:
         self.blend_image_pil = None
         self.randomize_settings = self._create_randomize_settings()
         self.preview_delay_ms = 75
+        self.effect_seed = self._new_effect_seed()
         self._pending_preview_job = None
         self._suspend_preview_updates = False
         self._updating_crop_entries = False
@@ -1299,22 +1299,12 @@ class App:
             int(self.vignette_slider.get()) > 0,
         ])
 
-    def _get_preview_processing_size(self, image_size):
+    def _get_canvas_size(self):
         """
-        Return the target image size for interactive preview processing.
+        Return the preview canvas size. UI thread only.
         """
         self.canvas.update_idletasks()
-        canvas_width = max(1, self.canvas.winfo_width())
-        canvas_height = max(1, self.canvas.winfo_height())
-
-        img_width, img_height = image_size
-        ratio = min(canvas_width / img_width, canvas_height / img_height, 1.0)
-        preview_scale = min(1.0, ratio * 1.25)
-
-        return (
-            max(1, int(img_width * preview_scale)),
-            max(1, int(img_height * preview_scale)),
-        )
+        return (max(1, self.canvas.winfo_width()), max(1, self.canvas.winfo_height()))
 
     def update_export_compression(self, _=None):
         """
@@ -2218,19 +2208,6 @@ class App:
         """
         self._trigger_preview_update()
 
-    def process_effects_on_image(self, pil_img, effect_values=None):
-        """
-        Apply the current UI-controlled effects to a given PIL image and return the result.
-        This mirrors the main pipeline but operates on an arbitrary image (used for blending).
-        """
-        return render_pipeline_helpers.process_effects_on_image(self, pil_img, effect_values=effect_values)
-
-    def apply_crt_effects(self, img, effect_values=None):
-        """
-        Apply CRT-style post-processing to the fully composited image.
-        """
-        return render_pipeline_helpers.apply_crt_effects(self, img, effect_values=effect_values)
-
     def upload_blend_image(self):
         """
         Uploads an image to be used as the blend overlay.
@@ -2412,49 +2389,7 @@ class App:
         if not file_path:
             return
 
-        self._run_export_with_feedback(
-            export_callable=lambda: self.export_video(file_path),
-            failure_message="Failed to export video",
-            success_message=f"Video exported to {file_path}",
-        )
-
-    def export_video(self, file_path):
-        """
-        Process and export the full source video with current controls.
-        """
-        if not self.is_video_mode or not self.video_source_path:
-            raise ValueError("No video loaded.")
-
-        base_values = self._collect_effect_values()
-        fps = max(1.0, float(self.video_fps))
-        writer = None
-        try:
-            for index, frame in enumerate(self._iter_video_frames()):
-                frame_values = self._modulate_video_effect_values(index, base_values)
-                processed = self._render_frame_with_values(frame, frame_values, for_preview=False, frame_index=index)
-                if processed is None:
-                    continue
-
-                rgb = processed.convert("RGB")
-                width, height = rgb.size
-                even_size = (width + (width % 2), height + (height % 2))
-                if rgb.size != even_size:
-                    rgb = rgb.resize(even_size, Image.LANCZOS)
-
-                if writer is None:
-                    writer = imageio.get_writer(
-                        file_path,
-                        fps=fps,
-                        codec="libx264",
-                        quality=8,
-                        pixelformat="yuv420p",
-                        macro_block_size=1,
-                    )
-
-                writer.append_data(np.array(rgb))
-        finally:
-            if writer is not None:
-                writer.close()
+        video_export_helpers.start_video_export(self, file_path)
 
     def open_fullsize_preview(self):
         """
@@ -2544,6 +2479,18 @@ class App:
         self.canvas.create_image(canvas_width/2, canvas_height/2, anchor=tk.CENTER, image=self.tk_img)
         self._update_preview_metadata(rendered_size=img.size)
 
+    @staticmethod
+    def _new_effect_seed():
+        return int.from_bytes(os.urandom(4), "little")
+
+    def reroll_glitch_seed(self):
+        """
+        Pick a new random pattern for jitter, block shift, pixel sort,
+        random pixels and noise, keeping all slider values.
+        """
+        self.effect_seed = self._new_effect_seed()
+        self.request_preview_update(immediate=True)
+
     def randomize_effects(self):
         """
         Randomizes all effect sliders to create a unique combination of effects.
@@ -2621,6 +2568,8 @@ class App:
                     "Memory Saver",
                     "Harsh Artifacts",
                 ]))
+
+            self.effect_seed = self._new_effect_seed()
         finally:
             self.end_bulk_update(refresh=True)
 
@@ -2801,14 +2750,18 @@ class App:
         self.batch_status_var.set("Scanning folder…")
         self.batch_progress_var.set(0.0)
 
+        # Read everything Tk-related here, on the UI thread.
+        effect_values = self._collect_effect_values()
+        canvas_size = self._get_canvas_size()
+
         self._batch_worker = threading.Thread(
             target=self._batch_worker_run,
-            args=(folder,),
+            args=(folder, effect_values, canvas_size),
             daemon=True,
         )
         self._batch_worker.start()
 
-    def _batch_worker_run(self, folder):
+    def _batch_worker_run(self, folder, effect_values, canvas_size):
         """
         Background worker: scan, process and save. Progress is pushed to the
         UI thread via root.after().
@@ -2835,25 +2788,14 @@ class App:
             total = len(image_files)
             ui(lambda: self.batch_status_var.set(f"Found {total} image(s). Processing…"))
 
-            effect_values = self._collect_effect_values()
-
             for index, src_path in enumerate(image_files):
                 try:
                     src_img = Image.open(src_path).convert("RGBA")
 
-                    # Temporarily swap current_pil_image so the pipeline operates on it
-                    previous_pil = self.current_pil_image
-                    previous_src = self.image_source_path
-                    self.current_pil_image = src_img
-                    self.image_source_path = src_path
-
-                    try:
-                        result = render_pipeline_helpers.render_frame_with_values(
-                            self, src_img, effect_values, for_preview=False
-                        )
-                    finally:
-                        self.current_pil_image = previous_pil
-                        self.image_source_path = previous_src
+                    result = render_pipeline_helpers.render_frame_with_values(
+                        self, src_img, effect_values, for_preview=False,
+                        canvas_size=canvas_size, reference_size=src_img.size,
+                    )
 
                     if result is None:
                         result = src_img

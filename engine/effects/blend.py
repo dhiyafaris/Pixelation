@@ -1,6 +1,8 @@
 import numpy as np
 from PIL import Image
 
+from engine.effects.seeded import make_rng, reference_index_maps
+
 
 def blend_images(base_image, overlay_image, factor):
     """
@@ -24,33 +26,37 @@ def blend_images(base_image, overlay_image, factor):
     return blended
 
 
-def randomize_pixels(image, random_factor):
+def randomize_pixels(image, random_factor, seed=0, render_scale=1.0):
     """
-    Optimized randomization of pixel colors based on the random_factor.
+    Replace a share of pixels with random colors.
     random_factor: 0.0 means no randomization, 1.0 means all pixels are randomized.
+    The choice is made on the preview-sized reference grid, so the same seed
+    gives the same pattern in the preview and in the full-size export.
     """
     if image is None:
         return None
 
-    arr = np.array(image).astype(float)
+    arr = np.array(image)
     height, width = arr.shape[0], arr.shape[1]
-    channels = arr.shape[2] if arr.ndim == 3 else 1
+    rows, cols, ref_h, ref_w = reference_index_maps(height, width, render_scale)
 
-    # Generate random indices for pixels to randomize
-    num_pixels = int(random_factor * height * width)
+    num_pixels = int(random_factor * ref_h * ref_w)
     if num_pixels == 0:
         return image
-    indices = np.random.choice(height * width, size=num_pixels, replace=False)
 
-    # Convert flat indices to 2D coordinates
-    y_coords, x_coords = np.unravel_index(indices, (height, width))
+    rng = make_rng(seed, 4)
+    ref_mask = np.zeros(ref_h * ref_w, dtype=bool)
+    ref_mask[rng.choice(ref_h * ref_w, size=num_pixels, replace=False)] = True
+    ref_mask = ref_mask.reshape(ref_h, ref_w)
+    mask = ref_mask[rows][:, cols]
 
-    # Randomize only RGB channels, preserve alpha if present
-    if channels >= 3:
-        random_rgb = np.random.randint(0, 256, size=(num_pixels, 3))
-        arr[y_coords, x_coords, :3] = random_rgb
+    if arr.ndim == 3 and arr.shape[2] >= 3:
+        # Randomize only RGB channels, preserve alpha if present
+        ref_colors = rng.integers(0, 256, size=(ref_h, ref_w, 3), dtype=np.uint8)
+        arr[..., :3][mask] = ref_colors[rows][:, cols][mask]
     else:
         # Grayscale or unexpected format: randomize the single channel
-        arr[y_coords, x_coords] = np.random.randint(0, 256, size=(num_pixels,))
+        ref_values = rng.integers(0, 256, size=(ref_h, ref_w), dtype=np.uint8)
+        arr[mask] = ref_values[rows][:, cols][mask].reshape(arr[mask].shape)
 
-    return Image.fromarray(arr.clip(0, 255).astype(np.uint8), mode=image.mode)
+    return Image.fromarray(arr, mode=image.mode)

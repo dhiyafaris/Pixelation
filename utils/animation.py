@@ -123,6 +123,8 @@ def add_animation_frame(app):
 
     app.animation_frames.append(frame_image.copy())
     refresh_animation_preview_strip(app)
+    # New pattern for the next frame, so captured frames don't repeat.
+    app.reroll_glitch_seed()
 
 
 def delete_last_animation_frame(app):
