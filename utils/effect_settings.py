@@ -69,6 +69,7 @@ EFFECT_VARS = {
     "palette_map_var": "Off",
     "halftone_mode_var": "Mono",
     "ascii_mode_var": "Mono",
+    "effect_order_var": "",  # comma-separated step keys; "" = default order
 }
 
 PRESET_APP = "Pixelation"

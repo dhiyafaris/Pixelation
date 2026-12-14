@@ -5,7 +5,8 @@ and an apply function.
 - CORE_STEPS run on the base image and on the blend overlay, before blending.
 - FINISH_STEPS run once on the blended result (CRT/screen effects).
 
-The order of each list is the order the effects are applied in.
+The order of each list is the default order the effects are applied in.
+The core order can be changed by the user (values["effect_order"]).
 """
 from dataclasses import dataclass
 from typing import Callable
@@ -43,6 +44,12 @@ class EffectStep:
     label: str
     apply: Callable  # (img, values, ctx) -> img
     active: Callable = lambda values: True  # skip the step when False
+    # True when the step visibly changes the image (for the Effect Order list).
+    # Defaults to `active`; set for steps that always run.
+    used: Callable = None
+
+    def in_use(self, values):
+        return (self.used or self.active)(values)
 
 
 # ---------------------------------------------------------------- core steps
@@ -76,7 +83,9 @@ def _dither(img, v, ctx):
 
 
 CORE_STEPS = (
-    EffectStep("pixelate", "Pixelate / Jitter / Block / Sort", _pixelate),
+    EffectStep("pixelate", "Pixelate / Jitter / Block / Sort", _pixelate,
+               used=lambda v: value_float(v, "pixel_scale", 1.0) < 1.0
+               or any(value_int(v, k) > 0 for k in ("jitter", "block", "sort"))),
     EffectStep("psort", "Pixel Sort Pro",
                lambda img, v, ctx: effects.pixel_sort(
                    img, v.get("psort_mode", "Off"), value_int(v, "psort_low", 60), value_int(v, "psort_high", 200),
@@ -84,13 +93,17 @@ CORE_STEPS = (
                active=lambda v: v.get("psort_mode", "Off") != "Off"),
     # Colour adjustments always run so output stays stable at default values.
     EffectStep("hue", "Hue",
-               lambda img, v, ctx: effects.adjust_hue(img, value_int(v, "hue"))),
+               lambda img, v, ctx: effects.adjust_hue(img, value_int(v, "hue")),
+               used=lambda v: value_int(v, "hue") != 0),
     EffectStep("saturation", "Saturation",
-               lambda img, v, ctx: effects.adjust_saturation(img, value_float(v, "saturation", 1.0))),
+               lambda img, v, ctx: effects.adjust_saturation(img, value_float(v, "saturation", 1.0)),
+               used=lambda v: value_float(v, "saturation", 1.0) != 1.0),
     EffectStep("contrast", "Contrast",
-               lambda img, v, ctx: effects.adjust_contrast(img, value_float(v, "contrast", 1.0))),
+               lambda img, v, ctx: effects.adjust_contrast(img, value_float(v, "contrast", 1.0)),
+               used=lambda v: value_float(v, "contrast", 1.0) != 1.0),
     EffectStep("invert", "Invert",
-               lambda img, v, ctx: effects.adjust_invert(img, float(bool(v.get("invert", False))))),
+               lambda img, v, ctx: effects.adjust_invert(img, float(bool(v.get("invert", False)))),
+               used=lambda v: bool(v.get("invert", False))),
     EffectStep("blur", "Blur", _blur,
                active=lambda v: value_int(v, "blur") > 0),
     EffectStep("color_reducer", "Color Reducer",
@@ -144,12 +157,14 @@ CORE_STEPS = (
                    img, value_int(v, "jpeg_loss"), seed=ctx.seed, render_scale=ctx.render_scale),
                active=lambda v: value_int(v, "jpeg_loss") > 0),
     EffectStep("channel_swap", "Channel Swap",
-               lambda img, v, ctx: effects.swap_channels(img, v.get("channel_swap", "Off"))),
+               lambda img, v, ctx: effects.swap_channels(img, v.get("channel_swap", "Off")),
+               used=lambda v: v.get("channel_swap", "Off") != "Off"),
     EffectStep("vhs", "VHS Tracking",
                lambda img, v, ctx: effects.vhs_tracking(
                    img, value_int(v, "vhs"), seed=ctx.seed, render_scale=ctx.render_scale),
                active=lambda v: value_int(v, "vhs") > 0),
-    EffectStep("dither", "Dither", _dither),
+    EffectStep("dither", "Dither", _dither,
+               used=lambda v: v.get("dither_mode", "Off") != "Off"),
     # Style tab
     EffectStep("neon", "Neon Edges",
                lambda img, v, ctx: effects.neon_edges(img, value_int(v, "neon"), render_scale=ctx.render_scale),
@@ -201,6 +216,54 @@ FINISH_STEPS = (
     EffectStep("vignette", "Vignette",
                lambda img, v, ctx: effects.apply_vignette(img, value_int(v, "vignette"))),
 )
+
+
+def parse_order(order):
+    """An effect order as a list of keys, from a list or a comma-separated string."""
+    if isinstance(order, str):
+        order = order.split(",")
+    return [key.strip() for key in (order or []) if isinstance(key, str) and key.strip()]
+
+
+def ordered_steps(steps, order):
+    """
+    `steps` rearranged to follow `order` (step keys). Unknown keys are ignored;
+    steps missing from `order` keep their place after their default neighbour,
+    so effects added in later versions still land somewhere sensible.
+    """
+    by_key = {step.key: step for step in steps}
+    keys = []
+    for key in parse_order(order):
+        if key in by_key and key not in keys:
+            keys.append(key)
+    if not keys:
+        return tuple(steps)
+    for index, step in enumerate(steps):
+        if step.key in keys:
+            continue
+        previous = steps[index - 1].key if index > 0 else None
+        keys.insert(keys.index(previous) + 1 if previous in keys else 0, step.key)
+    return tuple(by_key[key] for key in keys)
+
+
+def move_step(steps, order, key, direction, values):
+    """
+    Move `key` one place up (-1) or down (+1) past the nearest step that is in
+    use, and return the new order as a list of every step key.
+    """
+    keys = [step.key for step in ordered_steps(steps, order)]
+    by_key = {step.key: step for step in steps}
+    if key not in keys:
+        return keys
+    position = keys.index(key)
+    target = position + direction
+    while 0 <= target < len(keys) and not by_key[keys[target]].in_use(values):
+        target += direction
+    if not 0 <= target < len(keys):
+        return keys
+    keys.pop(position)
+    keys.insert(target, key)
+    return keys
 
 
 def run_steps(img, steps, values, ctx):

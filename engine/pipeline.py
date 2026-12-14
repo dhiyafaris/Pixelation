@@ -2,7 +2,7 @@ import numpy as np
 from PIL import Image
 
 from engine import effects
-from engine.steps import CORE_STEPS, FINISH_STEPS, RenderContext, run_steps
+from engine.steps import CORE_STEPS, FINISH_STEPS, RenderContext, ordered_steps, run_steps
 
 
 def snapshot_video_intensity(app):
@@ -161,7 +161,8 @@ def process_effects_on_image(app, pil_img, effect_values=None, render_scale=1.0,
     if effect_values is None:
         effect_values = app._collect_effect_values()
     ctx = RenderContext(seed=seed, render_scale=render_scale)
-    return run_steps(pil_img, CORE_STEPS, effect_values, ctx)
+    steps = ordered_steps(CORE_STEPS, effect_values.get("effect_order"))
+    return run_steps(pil_img, steps, effect_values, ctx)
 
 
 def apply_crt_effects(app, img, effect_values=None, render_scale=1.0, seed=0):

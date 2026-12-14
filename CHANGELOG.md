@@ -77,6 +77,12 @@ this file lists every change made to the original.
   - Glow & Film: Neon Edges, Film Grain and Light Leak.
   The export matches the preview; included in Randomize (off by default),
   presets, undo and the video Intensity tab.
+- Split View button under the preview: the original on the left and the
+  result on the right, with a divider you drag. Hold to Compare still works.
+- Effect Order card (Finish tab): lists the effects that are switched on,
+  in the order they run, with up/down buttons and Reset Order. The order
+  is saved in presets and undo, and used by exports and video. CRT Finish
+  effects always run last. The default order is unchanged.
 - The app remembers the theme, save folder, last opened folder and window
   size/position (or maximized state) between runs, in a `settings.json`
   file in the user's config folder.

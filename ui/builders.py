@@ -202,9 +202,7 @@ def build_preview_panel(app):
 
     app.canvas_wrap.pack(fill=tk.BOTH, expand=True, pady=(10, 0))
 
-    small_button = dict(app._button_style(app.theme["button"]), padx=10, pady=4, cursor="hand2")
-    if not app.theme.get("flat"):
-        small_button["relief"] = tk.FLAT
+    small_button = app._small_button_style()
     app.fullsize_preview_button = tk.Button(
         preview_buttons,
         text="Full Size Preview",
@@ -221,6 +219,12 @@ def build_preview_panel(app):
     app.compare_button.bind("<ButtonPress-1>", app.show_original)
     app.compare_button.bind("<ButtonRelease-1>", app.show_result)
     app.compare_button.pack(side=tk.LEFT)
+
+    app.split_button = tk.Button(preview_buttons, command=app.toggle_split_view, **small_button)
+    app._style_split_button()
+    app.split_button.pack(side=tk.LEFT, padx=(6, 0))
+    app.canvas.bind("<ButtonPress-1>", app._drag_split_view)
+    app.canvas.bind("<B1-Motion>", app._drag_split_view)
 
     # Drop files on the preview (optional tkinterdnd2 library).
     app._enable_drop_target([app.canvas, app.canvas_wrap, preview_body])
@@ -664,8 +668,20 @@ def build_style_tab(app):
 def build_finish_tab(app):
     app.finish_body.grid_columnconfigure(0, weight=1)
 
+    order_card, order_body = app._create_card(
+        app.finish_body, "Effect Order",
+        "Effects run top to bottom. Only effects that are switched on are listed; "
+        "CRT Finish always comes last.",
+    )
+    order_card.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+    app.effect_order_list = tk.Frame(order_body, bg=app.theme["panel"])
+    app.effect_order_list.pack(fill=tk.X)
+    app.reset_order_button = tk.Button(order_body, text="Reset Order", command=app.reset_effect_order,
+                                       **app._small_button_style())
+    app.reset_order_button.pack(anchor="w", pady=(8, 0))
+
     app.crt_frame, crt_body = app._create_card(app.finish_body, "CRT Finish")
-    app.crt_frame.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+    app.crt_frame.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
 
     crt_grid = tk.Frame(crt_body, bg=app.theme["panel"])
     crt_grid.pack(fill=tk.X)
@@ -687,7 +703,8 @@ def build_finish_tab(app):
     app.scanline_slider = app._create_compact_slider(crt_right, "Scanlines", 0, 100, app.update_crt, initial=0)
 
     app.export_frame, export_body = app._create_card(app.finish_body, "Export")
-    app.export_frame.grid(row=1, column=0, sticky="nsew")
+    app.export_frame.grid(row=2, column=0, sticky="nsew")
+    app.refresh_effect_order_list()
     tk.Label(export_body, text="Save Style", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
     app.export_compression_menu = tk.OptionMenu(
         export_body,

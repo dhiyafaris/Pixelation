@@ -26,6 +26,8 @@ crop tools, and animation export workflows.
 - Style tab: gradient maps (Thermal, Night Vision, duotones and more),
   retro palettes (Game Boy, CGA, PICO-8, C64, 1-bit), halftone, ASCII art,
   neon edges, film grain and light leaks
+- Split View: before/after side by side with a draggable divider
+- Effect Order: change the order effects run in (Finish tab)
 - Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)
 - Save and load presets (`.json`), including the glitch seed
 - Open files by drag and drop, or paste an image with Ctrl+V

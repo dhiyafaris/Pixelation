@@ -10,6 +10,7 @@ import imageio.v2 as imageio
 from engine.image_object import ImageObject
 from engine import effects as image_effects
 from engine import pipeline as render_pipeline_helpers
+from engine.steps import CORE_STEPS, move_step, ordered_steps
 from utils import media_io as media_io_helpers
 from utils import export as export_helpers
 from utils import palette as palette_helpers
@@ -106,6 +107,10 @@ class App:
         self.palette_map_var = tk.StringVar(value="Off")
         self.halftone_mode_var = tk.StringVar(value="Mono")
         self.ascii_mode_var = tk.StringVar(value="Mono")
+        self.effect_order_var = tk.StringVar(value="")
+        self.split_view_var = tk.BooleanVar(value=False)
+        self._split_pos = 0.5
+        self._split_images = None  # (before, after) at display size while split view is shown
         self.fonts = ui_theme.setup_fonts(self.root)
         self.themes = self._create_theme_presets()
         saved = app_config.load_config()
@@ -795,6 +800,13 @@ class App:
 
         self.preview_hint_var.set(preview_text)
 
+    def _small_button_style(self, background=None):
+        """Style for the compact buttons under the preview and in lists."""
+        style = dict(self._button_style(background or self.theme["button"]), padx=10, pady=4, cursor="hand2")
+        if not self.theme.get("flat"):
+            style["relief"] = tk.FLAT
+        return style
+
     def _button_style(self, background):
         """
         Shared button styling for the classic UI.
@@ -967,6 +979,7 @@ class App:
             "leak": float(self.leak_slider.get()),
             "ascii": float(self.ascii_slider.get()),
             "ascii_mode": self.ascii_mode_var.get(),
+            "effect_order": self.effect_order_var.get(),
         }
 
     def _get_active_video_effect_keys(self, effect_values=None):
@@ -1359,6 +1372,7 @@ class App:
             return
 
         self.history.schedule_commit()
+        self.refresh_effect_order_list()
 
         if self.is_video_mode:
             self._refresh_video_intensity_controls()
@@ -2557,10 +2571,114 @@ class App:
         new_height = max(1, int(img_height * ratio))
         resized_img = img.resize((new_width, new_height), Image.LANCZOS)
 
-        self.tk_img = ImageTk.PhotoImage(resized_img)
-        self.canvas.delete("all")
-        self.canvas.create_image(canvas_width/2, canvas_height/2, anchor=tk.CENTER, image=self.tk_img)
+        self._split_images = None
+        if self.split_view_var.get() and not self._comparing and self.current_pil_image is not None:
+            before = self._crop_to_visible_area(self.current_pil_image).convert("RGBA")
+            self._split_images = (before.resize(resized_img.size, Image.LANCZOS), resized_img.convert("RGBA"))
+            self._draw_split_view()
+        else:
+            self._draw_preview(resized_img)
         self._update_preview_metadata(rendered_size=img.size)
+
+    def _draw_preview(self, pil_img):
+        """Show an image (already at display size) centered on the preview canvas."""
+        self.tk_img = ImageTk.PhotoImage(pil_img)
+        self.canvas.delete("all")
+        self.canvas.create_image(self.canvas.winfo_width() / 2, self.canvas.winfo_height() / 2,
+                                 anchor=tk.CENTER, image=self.tk_img)
+
+    def _split_view_origin(self):
+        """Top-left canvas position of the split-view image."""
+        width, height = self._split_images[1].size
+        return (self.canvas.winfo_width() / 2 - width / 2, self.canvas.winfo_height() / 2 - height / 2)
+
+    def _draw_split_view(self):
+        """Original on the left of the divider, result on the right."""
+        before, after = self._split_images
+        width, height = after.size
+        divider = int(round(width * self._split_pos))
+        shown = after.copy()
+        if divider > 0:
+            shown.paste(before.crop((0, 0, divider, height)), (0, 0))
+        self._draw_preview(shown)
+
+        left, top = self._split_view_origin()
+        x = left + divider
+        self.canvas.create_line(x, top, x, top + height, fill=self.theme["accent"], width=2)
+        for text, anchor, tx in (("BEFORE", tk.NW, left + 6), ("AFTER", tk.NE, left + width - 6)):
+            label = self.canvas.create_text(tx, top + 6, text=text, anchor=anchor,
+                                            fill="#ffffff", font=self.font(9, heavy=True))
+            x0, y0, x1, y1 = self.canvas.bbox(label)
+            box = self.canvas.create_rectangle(x0 - 4, y0 - 2, x1 + 4, y1 + 2, fill="#000000", outline="")
+            self.canvas.tag_lower(box, label)
+
+    def _drag_split_view(self, event):
+        if self._split_images is None:
+            return
+        left, _top = self._split_view_origin()
+        width = self._split_images[1].size[0]
+        self._split_pos = min(1.0, max(0.0, (event.x - left) / max(1, width)))
+        self._draw_split_view()
+
+    def _style_split_button(self):
+        on = self.split_view_var.get()
+        self.split_button.configure(
+            text="Split View: On" if on else "Split View: Off",
+            **self._small_button_style(self.theme["accent_soft"] if on else None),
+        )
+
+    def toggle_split_view(self):
+        """Show before/after side by side with a draggable divider."""
+        self.split_view_var.set(not self.split_view_var.get())
+        self._style_split_button()
+        if self.pipeline_image is not None and not self._comparing:
+            self.display_image(self.pipeline_image)
+
+    # ---------------------------------------------------------- effect order
+
+    def refresh_effect_order_list(self):
+        """Rebuild the Effect Order list when the effects in use or their order change."""
+        frame = getattr(self, "effect_order_list", None)
+        if frame is None or not frame.winfo_exists():
+            return
+        values = self._collect_effect_values()
+        steps = [step for step in ordered_steps(CORE_STEPS, values["effect_order"]) if step.in_use(values)]
+        signature = (tuple(step.key for step in steps), values["effect_order"])
+        if getattr(frame, "_signature", None) == signature:
+            return
+        frame._signature = signature
+        for child in frame.winfo_children():
+            child.destroy()
+        self.reset_order_button.configure(state=tk.NORMAL if values["effect_order"] else tk.DISABLED)
+
+        panel = self.theme["panel"]
+        if not steps:
+            tk.Label(frame, text="Turn on an effect to change its order.", fg=self.theme["muted"],
+                     bg=panel, anchor="w").pack(fill=tk.X)
+            return
+        arrow = dict(self._small_button_style(), padx=8, pady=0)
+        for index, step in enumerate(steps):
+            row = tk.Frame(frame, bg=panel)
+            row.pack(fill=tk.X, pady=1)
+            last = index == len(steps) - 1
+            tk.Button(row, text="\u25bc", state=tk.DISABLED if last else tk.NORMAL,
+                      command=lambda key=step.key: self.move_effect(key, 1), **arrow).pack(side=tk.RIGHT)
+            tk.Button(row, text="\u25b2", state=tk.DISABLED if index == 0 else tk.NORMAL,
+                      command=lambda key=step.key: self.move_effect(key, -1), **arrow).pack(side=tk.RIGHT, padx=(0, 4))
+            tk.Label(row, text=f"{index + 1}. {step.label}", fg=self.theme["text"], bg=panel,
+                     anchor="w").pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+    def move_effect(self, key, direction):
+        """Move an effect one place earlier (-1) or later (+1) among the effects in use."""
+        values = self._collect_effect_values()
+        order = move_step(CORE_STEPS, values["effect_order"], key, direction, values)
+        self.effect_order_var.set("" if order == [step.key for step in CORE_STEPS] else ",".join(order))
+        self.request_preview_update(immediate=True)
+
+    def reset_effect_order(self):
+        if self.effect_order_var.get():
+            self.effect_order_var.set("")
+            self.request_preview_update(immediate=True)
 
     def _on_preview_resize(self, _event=None):
         """
