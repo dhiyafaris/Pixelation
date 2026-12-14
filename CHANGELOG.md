@@ -61,6 +61,13 @@ this file lists every change made to the original.
   All of them are seeded like the other glitch effects, so the export
   matches the preview. They are included in Randomize (off by default in
   Randomize Settings), presets, undo/redo, and the video Intensity tab.
+- Pixel Sort Pro card (Distort tab): sorts runs of pixels whose value is
+  between a low and high threshold. Sort by Brightness, Hue, Saturation,
+  Red, Green or Blue; any angle (0-359); optional Max Span to cut long
+  streaks. Sorting follows exact pixel lines, so no pixels are lost at any
+  angle. Included in Randomize (off by default), presets, undo and the
+  video Intensity tab (thresholds and angle). The original Pixel Sort
+  slider is unchanged, so existing presets look the same.
 - The app remembers the theme, save folder, last opened folder and window
   size/position (or maximized state) between runs, in a `settings.json`
   file in the user's config folder.

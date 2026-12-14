@@ -39,6 +39,10 @@ EFFECT_SLIDERS = {
     "bit_crush_slider": 0,
     "interlace_slider": 0,
     "interlace_size_slider": 2,
+    "psort_low_slider": 60,
+    "psort_high_slider": 200,
+    "psort_angle_slider": 0,
+    "psort_span_slider": 0,
 }
 
 # Tk variable attribute on the app -> default value.
@@ -54,6 +58,7 @@ EFFECT_VARS = {
     "drag_dir_var": "Right",
     "tile_mode_var": "Shuffle",
     "xor_mode_var": "Off",
+    "psort_mode_var": "Off",
 }
 
 PRESET_APP = "Pixelation"

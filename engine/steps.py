@@ -77,6 +77,11 @@ def _dither(img, v, ctx):
 
 CORE_STEPS = (
     EffectStep("pixelate", "Pixelate / Jitter / Block / Sort", _pixelate),
+    EffectStep("psort", "Pixel Sort Pro",
+               lambda img, v, ctx: effects.pixel_sort(
+                   img, v.get("psort_mode", "Off"), value_int(v, "psort_low", 60), value_int(v, "psort_high", 200),
+                   value_int(v, "psort_angle"), value_int(v, "psort_span"), render_scale=ctx.render_scale),
+               active=lambda v: v.get("psort_mode", "Off") != "Off"),
     # Colour adjustments always run so output stays stable at default values.
     EffectStep("hue", "Hue",
                lambda img, v, ctx: effects.adjust_hue(img, value_int(v, "hue"))),

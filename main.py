@@ -101,6 +101,7 @@ class App:
         self.drag_dir_var = tk.StringVar(value="Right")
         self.tile_mode_var = tk.StringVar(value="Shuffle")
         self.xor_mode_var = tk.StringVar(value="Off")
+        self.psort_mode_var = tk.StringVar(value="Off")
         self.fonts = ui_theme.setup_fonts(self.root)
         self.themes = self._create_theme_presets()
         saved = app_config.load_config()
@@ -841,7 +842,7 @@ class App:
             'random_pixels', 'blur', 'color_reducer', 'legacy_collapse', 'bending', 'datamosh', 'blend',
             'curvature', 'distortion', 'glow', 'noise', 'rgb_shift', 'scanlines', 'vignette',
             'compression', 'dither', 'vhs', 'channel_swap',
-            'wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace',
+            'wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace', 'psort',
         ]
         defaults = {key: True for key in keys}
         defaults['random_pixels'] = False
@@ -852,7 +853,7 @@ class App:
         defaults['dither'] = False
         defaults['vhs'] = False
         defaults['channel_swap'] = False
-        for key in ('wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace'):
+        for key in ('wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace', 'psort'):
             defaults[key] = False
         return {key: tk.BooleanVar(value=defaults[key]) for key in keys}
 
@@ -889,6 +890,9 @@ class App:
             "jpeg_loss": {"label": "JPEG Loss", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
             "bit_crush": {"label": "Bit Crush", "default": 0.0, "min": 0.0, "max": 7.0, "type": "int"},
             "interlace": {"label": "Interlace", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "psort_low": {"label": "Sort Low Threshold", "default": 60.0, "min": 0.0, "max": 255.0, "type": "int"},
+            "psort_high": {"label": "Sort High Threshold", "default": 200.0, "min": 0.0, "max": 255.0, "type": "int"},
+            "psort_angle": {"label": "Sort Angle", "default": 0.0, "min": 0.0, "max": 359.0, "type": "int"},
         }
 
     def _collect_effect_values(self):
@@ -938,6 +942,11 @@ class App:
             "xor_mode": self.xor_mode_var.get(),
             "interlace": float(self.interlace_slider.get()),
             "interlace_size": float(self.interlace_size_slider.get()),
+            "psort_mode": self.psort_mode_var.get(),
+            "psort_low": float(self.psort_low_slider.get()),
+            "psort_high": float(self.psort_high_slider.get()),
+            "psort_angle": float(self.psort_angle_slider.get()),
+            "psort_span": float(self.psort_span_slider.get()),
         }
 
     def _get_active_video_effect_keys(self, effect_values=None):
@@ -2766,6 +2775,13 @@ class App:
             if get('interlace'):
                 self.interlace_slider.set(random.randint(0, 40))
                 self.interlace_size_slider.set(random.randint(1, 6))
+            if get('psort'):
+                self.psort_mode_var.set(random.choice(image_effects.SORT_BY))
+                low = random.randint(0, 160)
+                self.psort_low_slider.set(low)
+                self.psort_high_slider.set(random.randint(low + 40, 255))
+                self.psort_angle_slider.set(random.choice([0, 0, 90, 180, 270, random.randint(0, 359)]))
+                self.psort_span_slider.set(random.choice([0, random.randint(20, 300)]))
 
             # Blend
             if get('blend') and hasattr(self, 'blend_slider'):
@@ -2804,7 +2820,8 @@ class App:
 
         # Layout checkboxes in two columns, alphabetically
         labels = {"vhs": "VHS Tracking", "rgb_shift": "RGB Shift", "jpeg_loss": "JPEG Loss",
-                  "bit_crush": "Bit Crush / XOR", "drag": "Pixel Drag", "tile": "Tile Shuffle"}
+                  "bit_crush": "Bit Crush / XOR", "drag": "Pixel Drag", "tile": "Tile Shuffle",
+                  "psort": "Pixel Sort Pro"}
         sorted_keys = sorted(self.randomize_settings.keys(), key=lambda key: key.replace('_', ' '))
         for index, k in enumerate(sorted_keys):
             cb = tk.Checkbutton(

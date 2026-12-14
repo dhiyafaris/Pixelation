@@ -615,6 +615,19 @@ def build_distort_tab(app):
     app.interlace_slider = slider(right, "Interlace", 0, 100, update, initial=0)
     app.interlace_size_slider = slider(right, "Line Size", 1, 8, update, initial=2)
 
+    sort_card, sort_body = app._create_card(
+        app.distort_body, "Pixel Sort Pro",
+        "Sorts runs of pixels whose value is between the thresholds. "
+        "Angle: 0 = left to right, 90 = top to bottom, 180 = right to left.",
+    )
+    sort_card.grid(row=3, column=0, sticky="nsew", pady=(8, 0))
+    left, right = _two_columns(app, sort_body)
+    _option_menu(app, left, "Sort By", app.psort_mode_var, effects.SORT_BY)
+    app.psort_angle_slider = slider(left, "Angle", 0, 359, update, initial=0)
+    app.psort_span_slider = slider(left, "Max Span (0 = no limit)", 0, 500, update, initial=0)
+    app.psort_low_slider = slider(right, "Low Threshold", 0, 255, update, initial=60)
+    app.psort_high_slider = slider(right, "High Threshold", 0, 255, update, initial=200)
+
 
 def build_finish_tab(app):
     app.finish_body.grid_columnconfigure(0, weight=1)

@@ -21,6 +21,8 @@ crop tools, and animation export workflows.
 - Retro FX: dithering (Bayer 4x4 / 8x8, Floyd-Steinberg), VHS tracking, RGB channel swap
 - Distort tab: wave / slit-scan, mirror and kaleidoscope, pixel drag, tile
   shuffle / rotate, JPEG generation loss, bit crush / XOR, interlace
+- Pixel Sort Pro: threshold-based sorting by brightness, hue, saturation or
+  a color channel, at any angle, with an optional maximum span
 - Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)
 - Save and load presets (`.json`), including the glitch seed
 - Open files by drag and drop, or paste an image with Ctrl+V
