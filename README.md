@@ -28,6 +28,8 @@ crop tools, and animation export workflows.
   neon edges, film grain and light leaks
 - Split View: before/after side by side with a draggable divider
 - Effect Order: change the order effects run in (Finish tab)
+- Masks: paint where the effects show, or use a gradient, circle or
+  brightness mask (Mask tab)
 - Shows its version and checks GitHub for a newer release (once a day at
   startup, or from Settings > Check for Updates; can be turned off)
 - Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)

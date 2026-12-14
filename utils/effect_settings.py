@@ -169,8 +169,16 @@ class EffectHistory:
         self._cancel_job()
         self.undo_stack.clear()
         self.redo_stack.clear()
-        self.current = get_effect_settings(self.app)
+        self.current = self._snapshot()
         self.update_buttons()
+
+    def _snapshot(self):
+        """Effect settings plus the mask (an image reference; masks are never edited in place)."""
+        settings = get_effect_settings(self.app)
+        mask_state = getattr(self.app, "mask_state", None)
+        if mask_state is not None:
+            settings["_mask"] = mask_state()
+        return settings
 
     def schedule_commit(self):
         self._cancel_job()
@@ -178,7 +186,7 @@ class EffectHistory:
 
     def commit(self):
         self._cancel_job()
-        settings = get_effect_settings(self.app)
+        settings = self._snapshot()
         if self.current is None:
             self.current = settings
         elif settings != self.current:
@@ -204,6 +212,8 @@ class EffectHistory:
 
     def _restore(self, settings):
         self.current = settings
+        if "_mask" in settings:
+            self.app.restore_mask_state(settings["_mask"])
         apply_effect_settings(self.app, settings, refresh=True)
         self._cancel_job()
         self.update_buttons()

@@ -6,6 +6,22 @@ by naked-on-the-bus (Copyright (c) 2026), shared under the original
 Weird Pixelator Custom Non-Commercial License v1.0. As that license requires,
 this file lists every change made to the original.
 
+## Unreleased
+
+### Added
+- Mask tab: choose where the effects show. Paint on the preview with a
+  Brush or Eraser (size and softness), or start from a quick shape:
+  Gradient (top, bottom, left or right), Circle, or Bright Areas with a
+  live threshold. Use Mask, Invert Mask, Show Mask on Preview (tints the
+  masked area), Fill and Clear. Brush strokes and shapes are undoable.
+  The mask follows the image at any size, so the export matches the
+  preview, and it is used by video, Glitch Loop and Batch too. Masks are
+  kept per image and are not saved in presets.
+
+### Changed
+- The smallest window size is now 1010 x 660 (was 920 x 660), so all
+  eleven sidebar tabs fit.
+
 ## 2.0.0 - 2026-12-15
 
 ### Fixed

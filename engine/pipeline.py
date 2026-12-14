@@ -3,6 +3,7 @@ from PIL import Image
 
 from engine import effects
 from engine.steps import CORE_STEPS, FINISH_STEPS, RenderContext, ordered_steps, run_steps
+from utils import mask as mask_helpers
 
 
 def snapshot_video_intensity(app):
@@ -84,9 +85,11 @@ def preview_processing_size(image_size, canvas_size):
 
 
 def render_frame_with_values(app, source_image, effect_values, for_preview=False, frame_index=0,
-                             canvas_size=None, reference_size=None):
+                             canvas_size=None, reference_size=None, keep_layers=False):
     """
     Render one frame.
+    `keep_layers` stores the original and the unmasked result on the app, so
+    mask painting can redraw the preview without re-running the effects.
     From a background thread, pass `canvas_size` (read on the UI thread) so the
     Tk canvas is not touched here, and `reference_size` for images other than
     the one loaded in the editor (batch processing).
@@ -134,7 +137,10 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
 
     img = app._apply_manual_blending(img, frame_index=frame_index)
     img = apply_crt_effects(app, img, effect_values=effect_values, render_scale=render_scale, seed=seed)
-    return app.apply_export_compression(img)
+    img = app.apply_export_compression(img)
+    if keep_layers:
+        app._mask_layers = (base_source, img)
+    return mask_helpers.apply_to_render(app, effect_values.get("mask"), img, base_source, base_reference_size)
 
 
 def render_current_image(app, for_preview=False):
@@ -143,7 +149,8 @@ def render_current_image(app, for_preview=False):
 
     base_values = app._collect_effect_values()
     values = modulate_video_effect_values(app, 0, base_values) if app.is_video_mode else base_values
-    return render_frame_with_values(app, app.current_pil_image, values, for_preview=for_preview, frame_index=0)
+    return render_frame_with_values(app, app.current_pil_image, values, for_preview=for_preview, frame_index=0,
+                                    keep_layers=for_preview)
 
 
 def apply_pipeline(app):
