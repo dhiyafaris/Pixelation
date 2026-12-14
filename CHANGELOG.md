@@ -6,7 +6,7 @@ by naked-on-the-bus (Copyright (c) 2026), shared under the original
 Weird Pixelator Custom Non-Commercial License v1.0. As that license requires,
 this file lists every change made to the original.
 
-## Unreleased
+## 2.0.0 - 2026-12-15
 
 ### Fixed
 - Saved images now match the preview. Row jitter, block shift, pixel sort,
@@ -118,18 +118,18 @@ this file lists every change made to the original.
 - All effect controls are listed once (`utils/effect_settings.py`) and
   shared by reset, undo/redo, presets and theme switching, replacing three
   separate hand-written lists in `main.py`.
-
+- The release workflow first checks that the tag matches the app version
+  and that CHANGELOG.md has a section for it, and uses that section as the
+  release notes.
 - `example.jpg` is now a new sample photo (a crow) instead of the
   original example image.
-
-### Removed
-- Unused code: the old blocking video exporter, two unused render wrappers,
-  unused imports in `main.py` and `engine/image_object.py`, and a duplicated
-  checkbox loop in the Randomize Settings window.
-
-### Changed
 - Renamed the app to **Pixelation**: window title, header, default file names
   (images, videos, animations, palettes), palette file comments, PyInstaller
   spec files, build scripts, the release workflow and the docs.
 - macOS bundle identifier changed to `io.github.dhiyafaris.pixelation`.
 - README now credits the original project and author.
+
+### Removed
+- Unused code: the old blocking video exporter, two unused render wrappers,
+  unused imports in `main.py` and `engine/image_object.py`, and a duplicated
+  checkbox loop in the Randomize Settings window.

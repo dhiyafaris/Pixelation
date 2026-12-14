@@ -9,7 +9,29 @@ on:
         type: string
 
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the app version
+        env:
+          TAG: ${{ github.event.inputs.version }}
+        run: |
+          app_version=$(python3 -c "import re; print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('utils/version.py').read()).group(1))")
+          if [ "$TAG" != "v$app_version" ]; then
+            echo "::error::Tag $TAG does not match APP_VERSION $app_version in utils/version.py (expected v$app_version)."
+            exit 1
+          fi
+          if ! grep -q "^## $app_version" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## $app_version' section."
+            exit 1
+          fi
+
   build-windows:
+    needs: check-version
     runs-on: windows-latest
     permissions:
       contents: read
@@ -35,6 +57,7 @@ jobs:
           path: "dist/Pixelation Windows.zip"
 
   build-macos:
+    needs: check-version
     runs-on: macos-latest
     permissions:
       contents: read
@@ -63,6 +86,7 @@ jobs:
           path: "dist/Pixelation macOS.zip"
 
   build-linux:
+    needs: check-version
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -106,6 +130,22 @@ jobs:
           git tag "${{ github.event.inputs.version }}"
           git push origin "${{ github.event.inputs.version }}"
 
+      - name: Write release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.event.inputs.version }}
+        run: |
+          {
+            echo "Based on [Weird Pixelator](https://github.com/naked-on-the-bus/Weird-Pixelator) by naked-on-the-bus,"
+            echo "under the Weird Pixelator Custom Non-Commercial License v1.0 (see LICENSE)."
+            echo
+            echo "Downloads: **Windows** \`Pixelation Windows.zip\` · **macOS** \`Pixelation macOS.zip\` · **Linux** \`Pixelation Linux.tar.gz\`"
+            echo
+            awk -v ver="${TAG#v}" '
+              /^## / { if (found) exit; if (index($0, "## " ver) == 1) { found = 1; next } }
+              found { print }
+            ' CHANGELOG.md
+          } > release_notes.md
+
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -118,6 +158,7 @@ jobs:
           name: "Pixelation ${{ github.event.inputs.version }}"
           draft: false
           prerelease: false
+          body_path: release_notes.md
           files: |
             artifacts/pixelation-windows/Pixelation Windows.zip
             artifacts/pixelation-macos/Pixelation macOS.zip
