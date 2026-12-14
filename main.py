@@ -95,6 +95,11 @@ class App:
         self.datamosh_mode_var = tk.StringVar(value="AVI Style")
         self.dither_mode_var = tk.StringVar(value="Off")
         self.channel_swap_var = tk.StringVar(value="Off")
+        self.wave_mode_var = tk.StringVar(value="Horizontal")
+        self.mirror_mode_var = tk.StringVar(value="Off")
+        self.drag_dir_var = tk.StringVar(value="Right")
+        self.tile_mode_var = tk.StringVar(value="Shuffle")
+        self.xor_mode_var = tk.StringVar(value="Off")
         self.fonts = ui_theme.setup_fonts(self.root)
         self.themes = self._create_theme_presets()
         saved = app_config.load_config()
@@ -832,7 +837,8 @@ class App:
             'hue', 'saturation', 'contrast', 'invert',
             'random_pixels', 'blur', 'color_reducer', 'legacy_collapse', 'bending', 'datamosh', 'blend',
             'curvature', 'distortion', 'glow', 'noise', 'rgb_shift', 'scanlines', 'vignette',
-            'compression', 'dither', 'vhs', 'channel_swap'
+            'compression', 'dither', 'vhs', 'channel_swap',
+            'wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace',
         ]
         defaults = {key: True for key in keys}
         defaults['random_pixels'] = False
@@ -843,6 +849,8 @@ class App:
         defaults['dither'] = False
         defaults['vhs'] = False
         defaults['channel_swap'] = False
+        for key in ('wave', 'mirror', 'drag', 'tile', 'jpeg_loss', 'bit_crush', 'interlace'):
+            defaults[key] = False
         return {key: tk.BooleanVar(value=defaults[key]) for key in keys}
 
     def _video_effect_specs(self):
@@ -872,6 +880,12 @@ class App:
             "rgb_shift": {"label": "RGB Shift", "default": 0.0, "min": 0.0, "max": 20.0, "type": "int"},
             "vignette": {"label": "Vignette", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
             "vhs": {"label": "VHS Tracking", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "wave": {"label": "Wave", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "drag": {"label": "Pixel Drag", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "tile": {"label": "Tile Shuffle", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "jpeg_loss": {"label": "JPEG Loss", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
+            "bit_crush": {"label": "Bit Crush", "default": 0.0, "min": 0.0, "max": 7.0, "type": "int"},
+            "interlace": {"label": "Interlace", "default": 0.0, "min": 0.0, "max": 100.0, "type": "int"},
         }
 
     def _collect_effect_values(self):
@@ -907,6 +921,20 @@ class App:
             "dither_size": float(self.dither_size_slider.get()),
             "vhs": float(self.vhs_slider.get()),
             "channel_swap": self.channel_swap_var.get(),
+            "wave": float(self.wave_slider.get()),
+            "wave_length": float(self.wave_length_slider.get()),
+            "wave_mode": self.wave_mode_var.get(),
+            "mirror": self.mirror_mode_var.get(),
+            "drag": float(self.drag_slider.get()),
+            "drag_dir": self.drag_dir_var.get(),
+            "tile": float(self.tile_slider.get()),
+            "tile_size": float(self.tile_size_slider.get()),
+            "tile_mode": self.tile_mode_var.get(),
+            "jpeg_loss": float(self.jpeg_loss_slider.get()),
+            "bit_crush": float(self.bit_crush_slider.get()),
+            "xor_mode": self.xor_mode_var.get(),
+            "interlace": float(self.interlace_slider.get()),
+            "interlace_size": float(self.interlace_size_slider.get()),
         }
 
     def _get_active_video_effect_keys(self, effect_values=None):
@@ -2713,6 +2741,29 @@ class App:
             if get('channel_swap'):
                 self.channel_swap_var.set(random.choice(list(image_effects.CHANNEL_SWAPS)))
 
+            # Distort
+            if get('wave'):
+                self.wave_mode_var.set(random.choice(image_effects.WAVE_MODES))
+                self.wave_slider.set(random.randint(0, 50))
+                self.wave_length_slider.set(random.randint(10, 160))
+            if get('mirror'):
+                self.mirror_mode_var.set(random.choice(image_effects.MIRROR_MODES))
+            if get('drag'):
+                self.drag_dir_var.set(random.choice(image_effects.DRAG_DIRECTIONS))
+                self.drag_slider.set(random.randint(0, 40))
+            if get('tile'):
+                self.tile_mode_var.set(random.choice(image_effects.TILE_MODES))
+                self.tile_slider.set(random.randint(0, 60))
+                self.tile_size_slider.set(random.randint(16, 120))
+            if get('jpeg_loss'):
+                self.jpeg_loss_slider.set(random.randint(0, 70))
+            if get('bit_crush'):
+                self.bit_crush_slider.set(random.randint(0, 5))
+                self.xor_mode_var.set(random.choice(image_effects.XOR_MODES))
+            if get('interlace'):
+                self.interlace_slider.set(random.randint(0, 40))
+                self.interlace_size_slider.set(random.randint(1, 6))
+
             # Blend
             if get('blend') and hasattr(self, 'blend_slider'):
                 self.blend_slider.set(random.uniform(0.0, 1.0))
@@ -2749,7 +2800,8 @@ class App:
         win.grab_set()
 
         # Layout checkboxes in two columns, alphabetically
-        labels = {"vhs": "VHS Tracking", "rgb_shift": "RGB Shift"}
+        labels = {"vhs": "VHS Tracking", "rgb_shift": "RGB Shift", "jpeg_loss": "JPEG Loss",
+                  "bit_crush": "Bit Crush / XOR", "drag": "Pixel Drag", "tile": "Tile Shuffle"}
         sorted_keys = sorted(self.randomize_settings.keys(), key=lambda key: key.replace('_', ' '))
         for index, k in enumerate(sorted_keys):
             cb = tk.Checkbutton(

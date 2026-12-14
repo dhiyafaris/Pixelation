@@ -33,3 +33,17 @@ from engine.effects.blend import blend_images, randomize_pixels
 from engine.effects.compression import apply_export_compression
 from engine.effects.palette import extract_palette
 from engine.effects.retro import dither, vhs_tracking, swap_channels, DITHER_MODES, CHANNEL_SWAPS
+from engine.effects.distort import (
+    wave,
+    pixel_drag,
+    tile_shuffle,
+    mirror,
+    jpeg_generation_loss,
+    bit_crush,
+    interlace,
+    WAVE_MODES,
+    DRAG_DIRECTIONS,
+    TILE_MODES,
+    MIRROR_MODES,
+    XOR_MODES,
+)

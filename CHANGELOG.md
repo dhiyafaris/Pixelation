@@ -51,6 +51,16 @@ this file lists every change made to the original.
 - Export Size option (Finish tab): save images and animations at 2x, 4x or
   8x with nearest-neighbour scaling, so pixels stay sharp. Exports that
   would be too large are refused with a message.
+- Distort tab with three cards:
+  - Warp: Wave (Horizontal, Vertical or Slit-Scan, with wave length) and
+    Mirror (left/right, top/bottom, Quad, Kaleidoscope 6 / 8 / 12).
+  - Smear & Shuffle: Pixel Drag (right, left, down or up) and Tile Shuffle
+    (Shuffle, Rotate or both, with tile size).
+  - Digital Damage: JPEG Generation Loss, Bit Crush, XOR (R^G, G^B, B^R,
+    Pattern) and Interlace (with line size).
+  All of them are seeded like the other glitch effects, so the export
+  matches the preview. They are included in Randomize (off by default in
+  Randomize Settings), presets, undo/redo, and the video Intensity tab.
 - The app remembers the theme, save folder, last opened folder and window
   size/position (or maximized state) between runs, in a `settings.json`
   file in the user's config folder.
@@ -58,6 +68,10 @@ this file lists every change made to the original.
 ### Changed
 - The effect engine is now a list of self-contained effect steps
   (`engine/steps.py`) instead of one long function. Output is unchanged.
+- Sidebar tabs are slightly narrower so all nine fit at the smallest
+  window size.
+- The Retro FX card uses the same two-column and menu helpers as the
+  Distort tab instead of its own copy.
 - The background-job progress window is shared (`utils/progress.py`) by
   video export and Glitch Loop.
 - Removed the original themes (Classic Gray, XP Blue, Olive Retro,

@@ -30,6 +30,15 @@ EFFECT_SLIDERS = {
     "dither_levels_slider": 2,
     "dither_size_slider": 1,
     "vhs_slider": 0,
+    "wave_slider": 0,
+    "wave_length_slider": 40,
+    "drag_slider": 0,
+    "tile_slider": 0,
+    "tile_size_slider": 40,
+    "jpeg_loss_slider": 0,
+    "bit_crush_slider": 0,
+    "interlace_slider": 0,
+    "interlace_size_slider": 2,
 }
 
 # Tk variable attribute on the app -> default value.
@@ -40,6 +49,11 @@ EFFECT_VARS = {
     "export_compression_var": "No Compression",
     "dither_mode_var": "Off",
     "channel_swap_var": "Off",
+    "wave_mode_var": "Horizontal",
+    "mirror_mode_var": "Off",
+    "drag_dir_var": "Right",
+    "tile_mode_var": "Shuffle",
+    "xor_mode_var": "Off",
 }
 
 PRESET_APP = "Pixelation"

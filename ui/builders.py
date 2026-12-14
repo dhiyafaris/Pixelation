@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
+from engine import effects
 from utils import export as export_helpers
 from utils.animation import LOOP_FRAME_RANGE
 
@@ -40,7 +41,7 @@ def configure_notebook_style(app):
         "Weird.TNotebook.Tab",
         background=app.theme["panel"],
         foreground=app.theme["text"],
-        padding=(12, 6),
+        padding=(8, 6),
         borderwidth=1,
         relief="raised",
         focuscolor=app.theme["panel"],
@@ -226,6 +227,7 @@ def build_control_sidebar(app):
 
     app.edit_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.glitch_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
+    app.distort_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.finish_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.crop_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.animate_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
@@ -235,6 +237,7 @@ def build_control_sidebar(app):
 
     app.controls_notebook.add(app.edit_tab, text="Adjust")
     app.controls_notebook.add(app.glitch_tab, text="Glitch")
+    app.controls_notebook.add(app.distort_tab, text="Distort")
     app.controls_notebook.add(app.finish_tab, text="Finish")
     app.controls_notebook.add(app.crop_tab, text="Crop")
     app.controls_notebook.add(app.animate_tab, text="Animate")
@@ -244,11 +247,12 @@ def build_control_sidebar(app):
 
     # Each tab scrolls, so cards never get cut off on small windows.
     app._scroll_canvases = set()
-    for name in ("edit", "glitch", "finish", "crop", "animate", "intensity", "palette", "batch"):
+    for name in ("edit", "glitch", "distort", "finish", "crop", "animate", "intensity", "palette", "batch"):
         setattr(app, f"{name}_body", build_scroll_body(app, getattr(app, f"{name}_tab")))
 
     build_adjust_tab(app)
     build_glitch_tab(app)
+    build_distort_tab(app)
     build_finish_tab(app)
     build_crop_tab(app)
     build_animation_tab(app)
@@ -540,29 +544,66 @@ def build_glitch_tab(app):
 
 
 def build_retro_card(app):
-    from engine.effects import CHANNEL_SWAPS, DITHER_MODES
-
     app.retro_frame, retro_body = app._create_card(app.glitch_body, "Retro FX")
     app.retro_frame.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(0, 8))
-    retro_body.grid_columnconfigure(0, weight=1, uniform="retro")
-    retro_body.grid_columnconfigure(1, weight=1, uniform="retro")
-    left = tk.Frame(retro_body, bg=app.theme["panel"])
-    left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-    right = tk.Frame(retro_body, bg=app.theme["panel"])
-    right.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+    left, right = _two_columns(app, retro_body)
 
-    tk.Label(left, text="Dither", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
-    app.dither_mode_menu = tk.OptionMenu(left, app.dither_mode_var, *DITHER_MODES, command=app.update_effects)
-    app._style_option_menu(app.dither_mode_menu)
-    app.dither_mode_menu.pack(fill=tk.X, pady=(4, 8))
+    app.dither_mode_menu = _option_menu(app, left, "Dither", app.dither_mode_var, effects.DITHER_MODES)
     app.dither_levels_slider = app._create_compact_slider(left, "Dither Levels", 2, 6, app.update_effects, initial=2)
     app.dither_size_slider = app._create_compact_slider(left, "Dot Size", 1, 8, app.update_effects, initial=1)
 
-    tk.Label(right, text="Channel Swap", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
-    app.channel_swap_menu = tk.OptionMenu(right, app.channel_swap_var, *CHANNEL_SWAPS, command=app.update_effects)
-    app._style_option_menu(app.channel_swap_menu)
-    app.channel_swap_menu.pack(fill=tk.X, pady=(4, 8))
+    app.channel_swap_menu = _option_menu(app, right, "Channel Swap", app.channel_swap_var, effects.CHANNEL_SWAPS)
     app.vhs_slider = app._create_compact_slider(right, "VHS Tracking", 0, 100, app.update_effects, initial=0)
+
+
+def _two_columns(app, body):
+    body.grid_columnconfigure(0, weight=1, uniform="cols")
+    body.grid_columnconfigure(1, weight=1, uniform="cols")
+    left = tk.Frame(body, bg=app.theme["panel"])
+    left.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+    right = tk.Frame(body, bg=app.theme["panel"])
+    right.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+    return left, right
+
+
+def _option_menu(app, parent, label, variable, options):
+    tk.Label(parent, text=label, fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
+    menu = tk.OptionMenu(parent, variable, *options, command=app.update_effects)
+    app._style_option_menu(menu)
+    menu.pack(fill=tk.X, pady=(4, 8))
+    return menu
+
+
+def build_distort_tab(app):
+    app.distort_body.grid_columnconfigure(0, weight=1)
+    slider = app._create_compact_slider
+    update = app.update_effects
+
+    warp_card, warp_body = app._create_card(app.distort_body, "Warp", "Bend, slice and mirror the image.")
+    warp_card.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+    left, right = _two_columns(app, warp_body)
+    _option_menu(app, left, "Wave Mode", app.wave_mode_var, effects.WAVE_MODES)
+    app.wave_slider = slider(left, "Wave", 0, 100, update, initial=0)
+    app.wave_length_slider = slider(left, "Wave Length", 4, 200, update, initial=40)
+    _option_menu(app, right, "Mirror", app.mirror_mode_var, effects.MIRROR_MODES)
+
+    smear_card, smear_body = app._create_card(app.distort_body, "Smear & Shuffle")
+    smear_card.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+    left, right = _two_columns(app, smear_body)
+    _option_menu(app, left, "Drag Direction", app.drag_dir_var, effects.DRAG_DIRECTIONS)
+    app.drag_slider = slider(left, "Pixel Drag", 0, 100, update, initial=0)
+    _option_menu(app, right, "Tile Mode", app.tile_mode_var, effects.TILE_MODES)
+    app.tile_slider = slider(right, "Tile Shuffle", 0, 100, update, initial=0)
+    app.tile_size_slider = slider(right, "Tile Size", 8, 160, update, initial=40)
+
+    damage_card, damage_body = app._create_card(app.distort_body, "Digital Damage")
+    damage_card.grid(row=2, column=0, sticky="nsew")
+    left, right = _two_columns(app, damage_body)
+    app.jpeg_loss_slider = slider(left, "JPEG Generation Loss", 0, 100, update, initial=0)
+    app.bit_crush_slider = slider(left, "Bit Crush", 0, 7, update, initial=0)
+    _option_menu(app, left, "XOR", app.xor_mode_var, effects.XOR_MODES)
+    app.interlace_slider = slider(right, "Interlace", 0, 100, update, initial=0)
+    app.interlace_size_slider = slider(right, "Line Size", 1, 8, update, initial=2)
 
 
 def build_finish_tab(app):

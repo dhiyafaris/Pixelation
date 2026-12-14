@@ -106,6 +106,38 @@ CORE_STEPS = (
                lambda img, v, ctx: effects.randomize_pixels(
                    img, value_float(v, "random_pixels"), seed=ctx.seed, render_scale=ctx.render_scale),
                active=lambda v: value_float(v, "random_pixels") > 0.0),
+    # Distort tab
+    EffectStep("mirror", "Mirror / Kaleidoscope",
+               lambda img, v, ctx: effects.mirror(img, v.get("mirror", "Off")),
+               active=lambda v: v.get("mirror", "Off") != "Off"),
+    EffectStep("wave", "Wave / Slit-Scan",
+               lambda img, v, ctx: effects.wave(
+                   img, value_int(v, "wave"), value_int(v, "wave_length", 40),
+                   v.get("wave_mode", "Horizontal"), seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "wave") > 0),
+    EffectStep("tile", "Tile Shuffle",
+               lambda img, v, ctx: effects.tile_shuffle(
+                   img, value_int(v, "tile"), value_int(v, "tile_size", 40),
+                   v.get("tile_mode", "Shuffle"), seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "tile") > 0),
+    EffectStep("drag", "Pixel Drag",
+               lambda img, v, ctx: effects.pixel_drag(
+                   img, value_int(v, "drag"), v.get("drag_dir", "Right"),
+                   seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "drag") > 0),
+    EffectStep("interlace", "Interlace",
+               lambda img, v, ctx: effects.interlace(
+                   img, value_int(v, "interlace"), value_int(v, "interlace_size", 2),
+                   seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "interlace") > 0),
+    EffectStep("bit_crush", "Bit Crush / XOR",
+               lambda img, v, ctx: effects.bit_crush(
+                   img, value_int(v, "bit_crush"), v.get("xor_mode", "Off"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "bit_crush") > 0 or v.get("xor_mode", "Off") != "Off"),
+    EffectStep("jpeg_loss", "JPEG Generation Loss",
+               lambda img, v, ctx: effects.jpeg_generation_loss(
+                   img, value_int(v, "jpeg_loss"), seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "jpeg_loss") > 0),
     EffectStep("channel_swap", "Channel Swap",
                lambda img, v, ctx: effects.swap_channels(img, v.get("channel_swap", "Off"))),
     EffectStep("vhs", "VHS Tracking",
