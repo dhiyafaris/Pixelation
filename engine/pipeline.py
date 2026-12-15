@@ -85,7 +85,8 @@ def preview_processing_size(image_size, canvas_size):
 
 
 def render_frame_with_values(app, source_image, effect_values, for_preview=False, frame_index=0,
-                             canvas_size=None, reference_size=None, keep_layers=False, draft_scale=None):
+                             canvas_size=None, reference_size=None, keep_layers=False, draft_scale=None,
+                             layers_out=None):
     """
     Render one frame.
     `draft_scale` (preview only, e.g. 0.5) renders a smaller, quicker draft
@@ -94,7 +95,8 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
     mask painting can redraw the preview without re-running the effects.
     From a background thread, pass `canvas_size` (read on the UI thread) so the
     Tk canvas is not touched here, and `reference_size` for images other than
-    the one loaded in the editor (batch processing).
+    the one loaded in the editor (batch processing). `layers_out` (a dict)
+    receives the mask layers instead of the app, for background renders.
     """
     if source_image is None:
         return None
@@ -143,17 +145,24 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
     img = app._apply_manual_blending(img, frame_index=frame_index)
     img = apply_crt_effects(app, img, effect_values=effect_values, render_scale=render_scale, seed=seed)
     img = app.apply_export_compression(img)
-    if keep_layers:
+    if layers_out is not None:
+        layers_out["layers"] = (base_source, img)
+    elif keep_layers:
         app._mask_layers = (base_source, img)
     return mask_helpers.apply_to_render(app, effect_values.get("mask"), img, base_source, base_reference_size)
+
+
+def preview_values(app):
+    """Effect values for the editor's current image (first frame in video mode)."""
+    base_values = app._collect_effect_values()
+    return modulate_video_effect_values(app, 0, base_values) if app.is_video_mode else base_values
 
 
 def render_current_image(app, for_preview=False, draft_scale=None):
     if app.image_object is None or app.current_pil_image is None:
         return None
 
-    base_values = app._collect_effect_values()
-    values = modulate_video_effect_values(app, 0, base_values) if app.is_video_mode else base_values
+    values = preview_values(app)
     return render_frame_with_values(app, app.current_pil_image, values, for_preview=for_preview, frame_index=0,
                                     keep_layers=for_preview, draft_scale=draft_scale)
 

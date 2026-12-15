@@ -141,6 +141,12 @@ def normalize_crop_controls(app, preferred_edge=None):
     update_crop_metadata(app)
 
 
+def clamp_margins(margins, width_limit, height_limit):
+    """Crop margins (left, right, top, bottom) as whole pixels within the image."""
+    left, right, top, bottom = (max(0, int(float(m))) for m in margins)
+    return min(width_limit, left), min(width_limit, right), min(height_limit, top), min(height_limit, bottom)
+
+
 def get_active_crop_box(app, image_size):
     width, height = image_size
     width_limit = max(0, width - 1)
