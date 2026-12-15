@@ -38,6 +38,10 @@ this file lists every change made to the original.
   let go. Drafts are skipped when an effect with fine detail is on (Dither,
   Neon Edges, Halftone, Scanlines, Film Grain, Static Noise), so the draft
   never looks different from the result.
+- The preview renders in the background, so the window no longer freezes
+  while slow effects run: sliders, tabs and buttons keep responding, and
+  only the newest render is shown. (With databending on, the preview still
+  renders the old way.)
 - The smallest window size is now 1010 x 660 (was 920 x 660), so all
   eleven sidebar tabs fit.
 

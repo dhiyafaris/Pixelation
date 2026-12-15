@@ -24,6 +24,7 @@ from utils import crop as crop_helpers
 from utils import video_export as video_export_helpers
 from utils import effect_settings as settings_helpers
 from utils import app_config
+from utils.preview_worker import PreviewRenderer
 from utils import version as version_info
 from utils import mask as mask_helpers
 from ui import builders as ui_builders
@@ -66,6 +67,7 @@ class App:
         self._last_full_render_ms = 0.0
         self._last_preview_shown = 0.0
         self._pending_full_job = None
+        self.preview_renderer = PreviewRenderer(self)
         self.effect_seed = self._new_effect_seed()
         self._pending_preview_job = None
         self._suspend_preview_updates = False
@@ -876,12 +878,11 @@ class App:
             "bottom": self.crop_bottom_slider,
         }[edge]
 
+    def _crop_margin_values(self):
+        return tuple(self._crop_slider(edge).get() for edge in ("left", "right", "top", "bottom"))
+
     def _read_crop_margins(self, width_limit, height_limit):
-        left = min(width_limit, max(0, int(float(self.crop_left_slider.get()))))
-        right = min(width_limit, max(0, int(float(self.crop_right_slider.get()))))
-        top = min(height_limit, max(0, int(float(self.crop_top_slider.get()))))
-        bottom = min(height_limit, max(0, int(float(self.crop_bottom_slider.get()))))
-        return left, right, top, bottom
+        return crop_helpers.clamp_margins(self._crop_margin_values(), width_limit, height_limit)
 
     def _create_crop_control(self, parent, row, column, edge, label):
         """
@@ -1569,11 +1570,13 @@ class App:
         self._pending_preview_job = None
         if self._suspend_preview_updates:
             return
-        if rapid and self._last_full_render_ms >= self.draft_min_render_ms and self._draft_looks_right():
-            self.apply_pipeline(draft_scale=self.draft_scale)
+        if self.manual_blend_enabled:
+            self.apply_pipeline()  # databending updates its status label while rendering: UI thread only
+        elif rapid and self._last_full_render_ms >= self.draft_min_render_ms and self._draft_looks_right():
+            self.preview_renderer.request(draft_scale=self.draft_scale)
             self._pending_full_job = self.root.after(self.draft_settle_ms, self._run_full_preview)
         else:
-            self.apply_pipeline()
+            self.preview_renderer.request()
 
     # Effects whose fine detail (single-pixel dots, edges, lines, grain) a
     # half-size draft can't draw, so the draft would look different.
@@ -1587,8 +1590,24 @@ class App:
 
     def _run_full_preview(self):
         self._pending_full_job = None
-        if not self._suspend_preview_updates:
+        if self._suspend_preview_updates:
+            return
+        if self.manual_blend_enabled:
             self.apply_pipeline()
+        else:
+            self.preview_renderer.request()
+
+    def _show_background_preview(self, image, layers, draft_scale, elapsed_ms):
+        """Show a preview rendered by the background worker (UI thread)."""
+        if image is None:
+            return
+        if layers is not None:
+            self._mask_layers = layers
+        self.pipeline_image = image
+        self.display_image(image)
+        self._last_preview_shown = time.perf_counter()
+        if not draft_scale:
+            self._last_full_render_ms = elapsed_ms
 
     def _crt_effects_enabled(self):
         """
@@ -2466,6 +2485,7 @@ class App:
         Render and show the preview. Full renders are timed, to decide when
         dragging a control should show quicker drafts.
         """
+        self.preview_renderer.cancel()  # a direct render replaces any background one
         start = time.perf_counter()
         render_pipeline_helpers.apply_pipeline(self, draft_scale=draft_scale)
         self._last_preview_shown = time.perf_counter()
