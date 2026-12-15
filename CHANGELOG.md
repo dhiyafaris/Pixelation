@@ -6,6 +6,12 @@ by naked-on-the-bus (Copyright (c) 2026), shared under the original
 Weird Pixelator Custom Non-Commercial License v1.0. As that license requires,
 this file lists every change made to the original.
 
+## Unreleased
+
+### Added
+- README banner (`docs/banner.jpg`) and a social preview image for the
+  repository (`docs/social-preview.jpg`).
+
 ## 2.1.0 - 2026-12-15
 
 ### Added
