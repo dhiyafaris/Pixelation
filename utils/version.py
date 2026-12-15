@@ -10,7 +10,7 @@ import re
 import urllib.error
 import urllib.request
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 AUTHOR = "dhiyafaris"
 REPOSITORY = "dhiyafaris/Pixelation"
 GITHUB_URL = f"https://github.com/{REPOSITORY}"

@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import copy_metadata
 
 
 APP_NAME = 'Pixelation'
-APP_VERSION = '2.0.0'  # keep in step with utils/version.py
+APP_VERSION = '2.1.0'  # keep in step with utils/version.py
 BUNDLE_IDENTIFIER = 'io.github.dhiyafaris.pixelation'
 ICON_PATH = str(Path(SPECPATH) / 'assets' / 'icon.icns')
 INFO_PLIST = {

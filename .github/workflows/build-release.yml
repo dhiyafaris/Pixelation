@@ -7,6 +7,11 @@ on:
         description: 'Release version tag (e.g. v1.0.0)'
         required: true
         type: string
+      include_macos:
+        description: 'Build macOS too (turn off to release Windows and Linux only)'
+        required: false
+        type: boolean
+        default: true
 
 jobs:
   check-version:
@@ -58,6 +63,7 @@ jobs:
 
   build-macos:
     needs: check-version
+    if: ${{ inputs.include_macos }}
     runs-on: macos-latest
     permissions:
       contents: read
@@ -117,6 +123,8 @@ jobs:
 
   release:
     needs: [build-windows, build-macos, build-linux]
+    # Runs when Windows and Linux built; macOS may be skipped (option off).
+    if: ${{ always() && needs.build-windows.result == 'success' && needs.build-linux.result == 'success' && (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -133,12 +141,18 @@ jobs:
       - name: Write release notes from CHANGELOG.md
         env:
           TAG: ${{ github.event.inputs.version }}
+          INCLUDE_MACOS: ${{ inputs.include_macos }}
         run: |
+          if [ "$INCLUDE_MACOS" = "true" ]; then
+            downloads="**Windows** \`Pixelation.Windows.zip\` · **macOS** \`Pixelation.macOS.zip\` · **Linux** \`Pixelation.Linux.tar.gz\`"
+          else
+            downloads="**Windows** \`Pixelation.Windows.zip\` · **Linux** \`Pixelation.Linux.tar.gz\` (macOS coming later)"
+          fi
           {
             echo "Based on [Weird Pixelator](https://github.com/naked-on-the-bus/Weird-Pixelator) by naked-on-the-bus,"
             echo "under the Weird Pixelator Custom Non-Commercial License v1.0 (see LICENSE)."
             echo
-            echo "Downloads: **Windows** \`Pixelation Windows.zip\` · **macOS** \`Pixelation macOS.zip\` · **Linux** \`Pixelation Linux.tar.gz\`"
+            echo "Downloads: $downloads"
             echo
             awk -v ver="${TAG#v}" '
               /^## / { if (found) exit; if (index($0, "## " ver) == 1) { found = 1; next } }

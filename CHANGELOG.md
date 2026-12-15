@@ -6,7 +6,7 @@ by naked-on-the-bus (Copyright (c) 2026), shared under the original
 Weird Pixelator Custom Non-Commercial License v1.0. As that license requires,
 this file lists every change made to the original.
 
-## Unreleased
+## 2.1.0 - 2026-12-15
 
 ### Added
 - Mask tab: choose where the effects show. Paint on the preview with a
@@ -47,6 +47,13 @@ this file lists every change made to the original.
 
 ### Removed
 - The leftover text placeholder `icon.ico`.
+
+### Build
+- The release workflow has an "Include macOS" option (on by default), so a
+  release can go out with the Windows and Linux builds when no macOS runner
+  is available. The macOS build can be added to the release later.
+- Release notes name the downloads the way GitHub shows them
+  (`Pixelation.Windows.zip`, with dots instead of spaces).
 
 ## 2.0.0 - 2026-12-15
 

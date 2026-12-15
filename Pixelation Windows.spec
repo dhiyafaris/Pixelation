@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import copy_metadata
 
 
 APP_NAME = 'Pixelation'
-APP_VERSION = '2.0.0'  # keep in step with utils/version.py
+APP_VERSION = '2.1.0'  # keep in step with utils/version.py
 ICON_PATH = str(Path(SPECPATH) / 'assets' / 'icon.ico')
 METADATA_DATAS = copy_metadata('imageio') + copy_metadata('imageio-ffmpeg') + copy_metadata('Pillow') + copy_metadata('imageconvert')
 
