@@ -1,5 +1,7 @@
 # Pixelation
 
+![Pixelation: break your pixels. Free glitch-art editor for Windows and Linux.](docs/banner.jpg)
+
 Loud, punk glitch-art editor. Pixelation is a desktop app built with Tkinter,
 with live preview controls for pixel effects, color work, blend overlays,
 crop tools, and animation export workflows.
