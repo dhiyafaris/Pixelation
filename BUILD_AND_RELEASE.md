@@ -124,7 +124,9 @@ Assets are gathered from downloaded workflow artifacts under:
 
 - Bump `APP_VERSION` in `utils/version.py` (and the `APP_VERSION` line in
   both `.spec` files) and add the version to `CHANGELOG.md`.
-- Run the release workflow with the same version as the tag, e.g. `v2.0.0`.
+- Run the release workflow with the same version as the tag, e.g. `v2.1.0`.
+  Turn off "Include macOS" to release Windows and Linux only when no macOS
+  runner is available; the macOS zip can be attached to the release later.
   The app's update check compares its own version with the newest published
   GitHub Release, so users only see "Update available" once that Release
   exists.
