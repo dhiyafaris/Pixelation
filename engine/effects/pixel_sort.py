@@ -9,6 +9,8 @@ blurred at any angle.
 import numpy as np
 from PIL import Image
 
+from engine.effects.seeded import field_cache, read_only
+
 SORT_BY = ("Off", "Brightness", "Hue", "Saturation", "Red", "Green", "Blue")
 
 
@@ -23,6 +25,7 @@ def _sort_values(rgba, sort_by):
     return np.round(rgb[..., 0] * 0.299 + rgb[..., 1] * 0.587 + rgb[..., 2] * 0.114).astype(np.int64)
 
 
+@field_cache()
 def _line_order(h, w, angle):
     """
     Flat pixel indices ordered line by line along `angle`, plus each
@@ -31,14 +34,14 @@ def _line_order(h, w, angle):
     """
     angle = float(angle) % 360.0
     if angle == 0.0:
-        return np.arange(h * w), np.repeat(np.arange(h), w)
+        return read_only(np.arange(h * w), np.repeat(np.arange(h), w))
     rad = np.deg2rad(angle)
     cos, sin = np.cos(rad), np.sin(rad)
     yy, xx = np.indices((h, w), dtype=np.float64)
     line = np.floor(yy * cos - xx * sin + 0.5).astype(np.int64).ravel()
     along = (xx * cos + yy * sin).ravel()
     order = np.lexsort((along, line))
-    return order, line[order]
+    return read_only(order, line[order])
 
 
 def pixel_sort(image, sort_by="Brightness", low=60, high=200, angle=0, max_span=0, render_scale=1.0):

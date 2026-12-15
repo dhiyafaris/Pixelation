@@ -11,7 +11,7 @@ import io
 import numpy as np
 from PIL import Image
 
-from engine.effects.seeded import make_rng, reference_index_maps, reference_size
+from engine.effects.seeded import field_cache, make_rng, read_only, reference_index_maps, reference_size
 
 WAVE_MODES = ("Horizontal", "Vertical", "Slit-Scan")
 DRAG_DIRECTIONS = ("Right", "Left", "Down", "Up")
@@ -183,21 +183,27 @@ def mirror(image, mode):
         arr[:, w - w // 2:] = arr[:, :w // 2][:, ::-1]
         arr[h - h // 2:] = arr[:h // 2][::-1]
     else:
-        segments = int(mode.split()[-1])
-        wedge = 2 * np.pi / segments
-        cy, cx = (h - 1) / 2.0, (w - 1) / 2.0
-        # float32 keeps memory reasonable on large photos.
-        dy = (np.arange(h, dtype=np.float32) - np.float32(cy))[:, None]
-        dx = (np.arange(w, dtype=np.float32) - np.float32(cx))[None, :]
-        radius = np.hypot(dx, dy)
-        angle = np.mod(np.arctan2(dy, dx), wedge)
-        angle = np.where(angle > wedge / 2, wedge - angle, angle)
-        # Sample from the wedge pointing up, so the top of the image leads.
-        angle = angle - np.pi / 2 - wedge / 2
-        sx = np.clip(np.round(cx + radius * np.cos(angle)), 0, w - 1).astype(np.int64)
-        sy = np.clip(np.round(cy + radius * np.sin(angle)), 0, h - 1).astype(np.int64)
+        sy, sx = _kaleidoscope_maps(h, w, int(mode.split()[-1]))
         arr = arr[sy, sx]
     return Image.fromarray(arr, "RGBA")
+
+
+@field_cache()
+def _kaleidoscope_maps(h, w, segments):
+    """Source row/column for every pixel of a kaleidoscope with `segments` wedges."""
+    wedge = 2 * np.pi / segments
+    cy, cx = (h - 1) / 2.0, (w - 1) / 2.0
+    # float32 keeps memory reasonable on large photos.
+    dy = (np.arange(h, dtype=np.float32) - np.float32(cy))[:, None]
+    dx = (np.arange(w, dtype=np.float32) - np.float32(cx))[None, :]
+    radius = np.hypot(dx, dy)
+    angle = np.mod(np.arctan2(dy, dx), wedge)
+    angle = np.where(angle > wedge / 2, wedge - angle, angle)
+    # Sample from the wedge pointing up, so the top of the image leads.
+    angle = angle - np.pi / 2 - wedge / 2
+    sx = np.clip(np.round(cx + radius * np.cos(angle)), 0, w - 1).astype(np.int32)
+    sy = np.clip(np.round(cy + radius * np.sin(angle)), 0, h - 1).astype(np.int32)
+    return read_only(sy, sx)
 
 
 # ---------------------------------------------------------------- JPEG loss
