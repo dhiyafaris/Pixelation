@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 import os
+import sys
 import queue
 import threading
 import time
@@ -31,9 +32,21 @@ from ui.widgets import FlatSlider
 from imageconvert import ImageConvert
 
 class App:
+    def _set_window_icon(self):
+        """Show the Pixelation icon in the title bar and taskbar instead of Tk's feather."""
+        base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        try:
+            icon = Image.open(os.path.join(base, "icon.png"))
+            # Keep references: Tk drops images that Python garbage-collects.
+            self._window_icons = [ImageTk.PhotoImage(icon.resize((s, s), Image.LANCZOS)) for s in (256, 64, 32, 16)]
+            self.root.iconphoto(True, *self._window_icons)
+        except (OSError, tk.TclError):
+            pass  # a missing icon should never stop the app from starting
+
     def __init__(self, root):
         self.root = root
         self.root.title(f"Pixelation v{version_info.APP_VERSION}")
+        self._set_window_icon()
         self.is_macos = self.root.tk.call("tk", "windowingsystem") == "aqua"
 
         self.image_object = None

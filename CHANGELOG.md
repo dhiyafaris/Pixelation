@@ -18,9 +18,19 @@ this file lists every change made to the original.
   preview, and it is used by video, Glitch Loop and Batch too. Masks are
   kept per image and are not saved in presets.
 
+### Fixed
+- The app window showed Tk's default feather icon instead of an app icon.
+  It now uses the Pixelation icon in the title bar and taskbar, when
+  running from source and in the Windows, macOS and Linux builds.
+
 ### Changed
+- New Pixelation app icon (a pixel-art "P" with a glitch ghost), used for
+  the window and the Windows and macOS builds.
 - The smallest window size is now 1010 x 660 (was 920 x 660), so all
   eleven sidebar tabs fit.
+
+### Removed
+- The leftover text placeholder `icon.ico`.
 
 ## 2.0.0 - 2026-12-15
 
