@@ -85,9 +85,11 @@ def preview_processing_size(image_size, canvas_size):
 
 
 def render_frame_with_values(app, source_image, effect_values, for_preview=False, frame_index=0,
-                             canvas_size=None, reference_size=None, keep_layers=False):
+                             canvas_size=None, reference_size=None, keep_layers=False, draft_scale=None):
     """
     Render one frame.
+    `draft_scale` (preview only, e.g. 0.5) renders a smaller, quicker draft
+    that looks the same as the preview, just softer.
     `keep_layers` stores the original and the unmasked result on the app, so
     mask painting can redraw the preview without re-running the effects.
     From a background thread, pass `canvas_size` (read on the UI thread) so the
@@ -115,11 +117,14 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
     preview_size = preview_processing_size(base_source.size, canvas_size)
 
     if for_preview:
-        if preview_size != base_source.size:
-            base_source = base_source.resize(preview_size, Image.LANCZOS)
+        target_size = preview_size
+        if draft_scale:
+            target_size = (max(1, int(preview_size[0] * draft_scale)), max(1, int(preview_size[1] * draft_scale)))
+        if target_size != base_source.size:
+            base_source = base_source.resize(target_size, Image.LANCZOS)
             if blend_source is not None:
-                blend_source = blend_source.resize(preview_size, Image.LANCZOS)
-        render_scale = 1.0
+                blend_source = blend_source.resize(target_size, Image.LANCZOS)
+        render_scale = target_size[0] / max(1, preview_size[0])
     else:
         # Scale factor that normalizes pixel-based effect parameters so that
         # the full-resolution export matches the preview appearance.
@@ -143,19 +148,19 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
     return mask_helpers.apply_to_render(app, effect_values.get("mask"), img, base_source, base_reference_size)
 
 
-def render_current_image(app, for_preview=False):
+def render_current_image(app, for_preview=False, draft_scale=None):
     if app.image_object is None or app.current_pil_image is None:
         return None
 
     base_values = app._collect_effect_values()
     values = modulate_video_effect_values(app, 0, base_values) if app.is_video_mode else base_values
     return render_frame_with_values(app, app.current_pil_image, values, for_preview=for_preview, frame_index=0,
-                                    keep_layers=for_preview)
+                                    keep_layers=for_preview, draft_scale=draft_scale)
 
 
-def apply_pipeline(app):
+def apply_pipeline(app, draft_scale=None):
     if app.image_object:
-        preview_img = render_current_image(app, for_preview=True)
+        preview_img = render_current_image(app, for_preview=True, draft_scale=draft_scale)
         if preview_img is not None:
             app.pipeline_image = preview_img
             app.display_image(preview_img)
