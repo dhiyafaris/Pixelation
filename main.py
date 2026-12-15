@@ -15,7 +15,7 @@ import imageio.v2 as imageio
 from engine.image_object import ImageObject
 from engine import effects as image_effects
 from engine import pipeline as render_pipeline_helpers
-from engine.steps import CORE_STEPS, move_step, ordered_steps
+from engine.steps import CORE_STEPS, FINISH_STEPS, move_step, ordered_steps
 from utils import media_io as media_io_helpers
 from utils import export as export_helpers
 from utils import palette as palette_helpers
@@ -57,6 +57,15 @@ class App:
         self.blend_image_pil = None
         self.randomize_settings = self._create_randomize_settings()
         self.preview_delay_ms = 75
+        # Draft preview: while a control keeps changing and the effects are
+        # slow, show a half-size render, then the full preview once it settles.
+        self.draft_scale = 0.5
+        self.draft_min_render_ms = 120     # only when a full preview takes this long
+        self.draft_rapid_ms = 400          # a change this soon after the last preview = still dragging
+        self.draft_settle_ms = 250         # full-quality render this long after the last change
+        self._last_full_render_ms = 0.0
+        self._last_preview_shown = 0.0
+        self._pending_full_job = None
         self.effect_seed = self._new_effect_seed()
         self._pending_preview_job = None
         self._suspend_preview_updates = False
@@ -1507,9 +1516,7 @@ class App:
         Temporarily suspend preview refreshes while multiple controls are updated.
         """
         self._suspend_preview_updates = True
-        if self._pending_preview_job is not None:
-            self.root.after_cancel(self._pending_preview_job)
-            self._pending_preview_job = None
+        self._cancel_preview_jobs()
 
     def end_bulk_update(self, refresh=True):
         """
@@ -1532,20 +1539,54 @@ class App:
         if self.is_video_mode:
             self._refresh_video_intensity_controls()
 
-        if self._pending_preview_job is not None:
-            self.root.after_cancel(self._pending_preview_job)
-            self._pending_preview_job = None
-
         if immediate:
+            self._cancel_preview_jobs()
             self.apply_pipeline()
-        else:
-            self._pending_preview_job = self.root.after(self.preview_delay_ms, self._run_scheduled_preview)
+            return
 
-    def _run_scheduled_preview(self):
+        # A newer change replaces the pending full-quality render.
+        if self._pending_full_job is not None:
+            self.root.after_cancel(self._pending_full_job)
+            self._pending_full_job = None
+        # Throttle, not debounce: a render already scheduled reads the newest
+        # values when it runs, so the preview keeps updating while dragging.
+        if self._pending_preview_job is None:
+            rapid = (time.perf_counter() - self._last_preview_shown) * 1000 < self.draft_rapid_ms
+            self._pending_preview_job = self.root.after(self.preview_delay_ms, self._run_scheduled_preview, rapid)
+
+    def _cancel_preview_jobs(self):
+        for name in ("_pending_preview_job", "_pending_full_job"):
+            job = getattr(self, name)
+            if job is not None:
+                self.root.after_cancel(job)
+                setattr(self, name, None)
+
+    def _run_scheduled_preview(self, rapid=False):
         """
-        Execute the deferred preview render.
+        Execute the deferred preview render: a quick draft while a control is
+        still being dragged over slow effects, otherwise the full preview.
         """
         self._pending_preview_job = None
+        if self._suspend_preview_updates:
+            return
+        if rapid and self._last_full_render_ms >= self.draft_min_render_ms and self._draft_looks_right():
+            self.apply_pipeline(draft_scale=self.draft_scale)
+            self._pending_full_job = self.root.after(self.draft_settle_ms, self._run_full_preview)
+        else:
+            self.apply_pipeline()
+
+    # Effects whose fine detail (single-pixel dots, edges, lines, grain) a
+    # half-size draft can't draw, so the draft would look different.
+    DRAFT_UNSAFE_STEPS = frozenset({"dither", "neon", "halftone", "scanlines", "grain", "noise"})
+
+    def _draft_looks_right(self):
+        """True when every active effect looks the same in a half-size draft."""
+        values = self._collect_effect_values()
+        return not any(step.key in self.DRAFT_UNSAFE_STEPS and step.in_use(values)
+                       for step in CORE_STEPS + FINISH_STEPS)
+
+    def _run_full_preview(self):
+        self._pending_full_job = None
         if not self._suspend_preview_updates:
             self.apply_pipeline()
 
@@ -2413,18 +2454,23 @@ class App:
             frame_index=frame_index,
         )
 
-    def render_current_image(self, for_preview=False):
+    def render_current_image(self, for_preview=False, draft_scale=None):
         """
-        Render the current image using the active controls.
-        For preview rendering, CRT effects are applied on a reduced-size copy for speed.
+        Render the current image using the active controls: preview size when
+        `for_preview` (smaller still with `draft_scale`), else full size.
         """
-        return render_pipeline_helpers.render_current_image(self, for_preview=for_preview)
+        return render_pipeline_helpers.render_current_image(self, for_preview=for_preview, draft_scale=draft_scale)
 
-    def apply_pipeline(self):
+    def apply_pipeline(self, draft_scale=None):
         """
-        Applies all effects in a pipeline, ensuring modifications are cumulative.
+        Render and show the preview. Full renders are timed, to decide when
+        dragging a control should show quicker drafts.
         """
-        render_pipeline_helpers.apply_pipeline(self)
+        start = time.perf_counter()
+        render_pipeline_helpers.apply_pipeline(self, draft_scale=draft_scale)
+        self._last_preview_shown = time.perf_counter()
+        if not draft_scale:
+            self._last_full_render_ms = (self._last_preview_shown - start) * 1000
 
     def _trigger_preview_update(self, _=None):
         self.request_preview_update()

@@ -204,7 +204,8 @@ FINISH_STEPS = (
                lambda img, v, ctx: effects.apply_screen_curvature(img, value_int(v, "curvature"))),
     EffectStep("scanlines", "Scanlines",
                lambda img, v, ctx: effects.apply_scanlines(
-                   img, value_int(v, "scanlines"), render_scale=ctx.render_scale)),
+                   img, value_int(v, "scanlines"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "scanlines") > 0),
     EffectStep("rgb_shift", "RGB Shift",
                lambda img, v, ctx: effects.apply_rgb_shift(
                    img, value_int(v, "rgb_shift"), render_scale=ctx.render_scale)),
@@ -213,7 +214,8 @@ FINISH_STEPS = (
                    img, value_int(v, "glow"), render_scale=ctx.render_scale)),
     EffectStep("noise", "Static Noise",
                lambda img, v, ctx: effects.apply_static_noise(
-                   img, value_int(v, "noise"), seed=ctx.seed, render_scale=ctx.render_scale)),
+                   img, value_int(v, "noise"), seed=ctx.seed, render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "noise") > 0),
     EffectStep("vignette", "Vignette",
                lambda img, v, ctx: effects.apply_vignette(img, value_int(v, "vignette"))),
 )

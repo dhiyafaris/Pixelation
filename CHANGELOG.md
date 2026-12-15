@@ -32,6 +32,12 @@ this file lists every change made to the original.
   Sort reuse their noise and masks while other sliders move, and
   Saturation, Contrast and Invert are skipped when they are off. The
   output is pixel-identical to before.
+- The preview now keeps updating while you drag a slider, instead of
+  waiting until you stop. When the effects are slow, it shows a quick
+  half-size draft while dragging and the full preview a moment after you
+  let go. Drafts are skipped when an effect with fine detail is on (Dither,
+  Neon Edges, Halftone, Scanlines, Film Grain, Static Noise), so the draft
+  never looks different from the result.
 - The smallest window size is now 1010 x 660 (was 920 x 660), so all
   eleven sidebar tabs fit.
 
