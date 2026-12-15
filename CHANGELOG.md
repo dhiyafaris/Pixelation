@@ -6,6 +6,20 @@ by naked-on-the-bus (Copyright (c) 2026), shared under the original
 Weird Pixelator Custom Non-Commercial License v1.0. As that license requires,
 this file lists every change made to the original.
 
+## Unreleased
+
+### Fixed
+- The app window showed Tk's default feather icon instead of an app icon.
+  It now uses the Pixelation icon in the title bar and taskbar, when
+  running from source and in the Windows, macOS and Linux builds.
+
+### Changed
+- New Pixelation app icon (a pixel-art "P" with a glitch ghost), used for
+  the window and the Windows and macOS builds.
+
+### Removed
+- The leftover text placeholder `icon.ico`.
+
 ## 2.0.0 - 2026-12-15
 
 ### Fixed

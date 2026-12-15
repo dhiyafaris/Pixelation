@@ -16,7 +16,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=METADATA_DATAS,
+    datas=METADATA_DATAS + [('icon.png', '.')],  # window icon
     hiddenimports=['PIL._tkinter_finder', 'PIL.ImageTk'],
     hookspath=[],
     hooksconfig={},
