@@ -5,6 +5,7 @@ from engine import effects
 from utils import export as export_helpers
 from utils.animation import LOOP_FRAME_RANGE
 from utils import version as version_info
+from utils import mask as mask_helpers
 
 
 def build_ui_shell(app):
@@ -237,8 +238,11 @@ def build_preview_panel(app):
     app.split_button = tk.Button(preview_buttons, command=app.toggle_split_view, **small_button)
     app._style_split_button()
     app.split_button.pack(side=tk.LEFT, padx=(6, 0))
-    app.canvas.bind("<ButtonPress-1>", app._drag_split_view)
-    app.canvas.bind("<B1-Motion>", app._drag_split_view)
+    app.canvas.bind("<ButtonPress-1>", app._on_canvas_press)
+    app.canvas.bind("<B1-Motion>", app._on_canvas_drag)
+    app.canvas.bind("<ButtonRelease-1>", app._on_canvas_release)
+    app.canvas.bind("<Motion>", app._draw_brush_cursor)
+    app.canvas.bind("<Leave>", lambda _event: app._draw_brush_cursor())
 
     # Drop files on the preview (optional tkinterdnd2 library).
     app._enable_drop_target([app.canvas, app.canvas_wrap, preview_body])
@@ -257,6 +261,7 @@ def build_control_sidebar(app):
     app.glitch_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.distort_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.style_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
+    app.mask_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.finish_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.crop_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
     app.animate_tab = tk.Frame(app.controls_notebook, bg=app.theme["bg"])
@@ -269,6 +274,7 @@ def build_control_sidebar(app):
     app.controls_notebook.add(app.distort_tab, text="Distort")
     app.controls_notebook.add(app.style_tab, text="Style")
     app.controls_notebook.add(app.finish_tab, text="Finish")
+    app.controls_notebook.add(app.mask_tab, text="Mask")
     app.controls_notebook.add(app.crop_tab, text="Crop")
     app.controls_notebook.add(app.animate_tab, text="Animate")
     app.controls_notebook.add(app.intensity_tab, text="Intensity")
@@ -277,7 +283,7 @@ def build_control_sidebar(app):
 
     # Each tab scrolls, so cards never get cut off on small windows.
     app._scroll_canvases = set()
-    for name in ("edit", "glitch", "distort", "style", "finish", "crop", "animate", "intensity", "palette", "batch"):
+    for name in ("edit", "glitch", "distort", "style", "finish", "mask", "crop", "animate", "intensity", "palette", "batch"):
         setattr(app, f"{name}_body", build_scroll_body(app, getattr(app, f"{name}_tab")))
 
     build_adjust_tab(app)
@@ -285,6 +291,7 @@ def build_control_sidebar(app):
     build_distort_tab(app)
     build_style_tab(app)
     build_finish_tab(app)
+    build_mask_tab(app)
     build_crop_tab(app)
     build_animation_tab(app)
     build_intensity_tab(app)
@@ -677,6 +684,69 @@ def build_style_tab(app):
     app.neon_slider = slider(left, "Neon Edges", 0, 100, update, initial=0)
     app.grain_slider = slider(right, "Film Grain", 0, 100, update, initial=0)
     app.leak_slider = slider(right, "Light Leak", 0, 100, update, initial=0)
+
+
+def _check(app, parent, text, variable, command):
+    panel, fg = app.theme["panel"], app.theme["text"]
+    box = tk.Checkbutton(parent, text=text, variable=variable, command=command, bg=panel, fg=fg,
+                         activebackground=panel, activeforeground=fg, selectcolor=app.theme["field"], anchor="w")
+    box.pack(fill=tk.X)
+    return box
+
+
+def _button_row(app, parent, buttons):
+    row = tk.Frame(parent, bg=app.theme["panel"])
+    row.pack(fill=tk.X, pady=(0, 8))
+    style = dict(app._small_button_style(), padx=8)
+    for index, (text, command) in enumerate(buttons):
+        tk.Button(row, text=text, command=command, **style).pack(side=tk.LEFT, padx=(0 if index == 0 else 4, 0))
+    return row
+
+
+def build_mask_tab(app):
+    app.mask_body.grid_columnconfigure(0, weight=1)
+    slider = app._create_compact_slider
+    refresh = app.update_effects
+    shape = lambda kind, side=None: (lambda: mask_helpers.apply_shape(app, kind, side))
+
+    mask_card, mask_body = app._create_card(
+        app.mask_body, "Mask",
+        "Choose where the effects show: painted (white) areas get the effects, the rest stays original.",
+    )
+    mask_card.grid(row=0, column=0, sticky="nsew", pady=(0, 8))
+    left, right = _two_columns(app, mask_body)
+    _check(app, left, "Use Mask", app.mask_enabled_var, refresh)
+    _check(app, left, "Invert Mask", app.mask_invert_var, refresh)
+    _check(app, left, "Show Mask on Preview", app.mask_show_var, app.update_mask_view)
+    _button_row(app, right, [("Fill", shape("fill")), ("Clear", shape("clear"))])
+
+    brush_card, brush_body = app._create_card(app.mask_body, "Brush",
+                                              "Turn on Paint, then drag on the preview.")
+    brush_card.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+    left, right = _two_columns(app, brush_body)
+    app.paint_button = tk.Button(left, command=app.toggle_mask_painting, **app._small_button_style())
+    app.paint_button.pack(anchor="w", pady=(0, 8))
+    app._style_paint_button()
+    tk.Label(left, text="Tool", fg=app.theme["text"], bg=app.theme["panel"], anchor="w").pack(fill=tk.X)
+    tool_menu = tk.OptionMenu(left, app.mask_tool_var, *mask_helpers.TOOLS)
+    app._style_option_menu(tool_menu)
+    tool_menu.pack(fill=tk.X, pady=(4, 8))
+    app.mask_size_slider = slider(right, "Brush Size", 2, 300, None, initial=40)
+    app.mask_softness_slider = slider(right, "Softness", 0, 100, lambda _v: mask_helpers.refresh_from_brightness(app),
+                                      initial=50)
+
+    shape_card, shape_body = app._create_card(
+        app.mask_body, "Quick Shapes",
+        "Each shape replaces the mask. Softness above also softens Circle and Brightness.",
+    )
+    shape_card.grid(row=2, column=0, sticky="nsew")
+    tk.Label(shape_body, text="Gradient (effects strongest at)", fg=app.theme["text"], bg=app.theme["panel"],
+             anchor="w").pack(fill=tk.X, pady=(0, 4))
+    _button_row(app, shape_body, [(side, shape("gradient", side)) for side in mask_helpers.GRADIENTS])
+    _button_row(app, shape_body, [("Circle (center)", shape("circle"))])
+    app.mask_threshold_slider = slider(shape_body, "Brightness Threshold", 0, 255,
+                                       lambda _v: mask_helpers.refresh_from_brightness(app), initial=128)
+    _button_row(app, shape_body, [("Bright Areas", shape("brightness"))])
 
 
 def build_finish_tab(app):

@@ -25,6 +25,7 @@ from utils import video_export as video_export_helpers
 from utils import effect_settings as settings_helpers
 from utils import app_config
 from utils import version as version_info
+from utils import mask as mask_helpers
 from ui import builders as ui_builders
 from ui import theme as ui_theme
 from ui.widgets import FlatSlider
@@ -129,6 +130,17 @@ class App:
         self.split_view_var = tk.BooleanVar(value=False)
         self._split_pos = 0.5
         self._split_images = None  # (before, after) at display size while split view is shown
+        # Mask (Mask tab): where the effects show.
+        self.mask_image = None
+        self.mask_enabled_var = tk.BooleanVar(value=False)
+        self.mask_invert_var = tk.BooleanVar(value=False)
+        self.mask_show_var = tk.BooleanVar(value=False)
+        self.mask_paint_var = tk.BooleanVar(value=False)
+        self.mask_tool_var = tk.StringVar(value=mask_helpers.TOOLS[0])
+        self._mask_layers = None      # (original, unmasked result) of the last preview
+        self._mask_from_brightness = False
+        self._stroke_last = None
+        self._display_rect = None     # where the preview image sits on the canvas
         self.fonts = ui_theme.setup_fonts(self.root)
         self.themes = self._create_theme_presets()
         saved = app_config.load_config()
@@ -160,7 +172,7 @@ class App:
         if self._update_check_due(saved):
             self.root.after(1500, self.check_for_updates)
 
-    MIN_WINDOW_SIZE = (920, 660)
+    MIN_WINDOW_SIZE = (1010, 660)
 
     def _restore_window(self, saved):
         """
@@ -329,6 +341,7 @@ class App:
             'palette_format': self.palette_format_var.get(),
             'palette_sort': self.palette_sort_var.get(),
             'selected_tab': selected_tab,
+            'mask_sliders': {name: getattr(self, name).get() for name in self.MASK_SLIDERS if hasattr(self, name)},
             'is_video_mode': self.is_video_mode,
             'video_source_path': self.video_source_path,
             'video_fps': self.video_fps,
@@ -350,6 +363,8 @@ class App:
         try:
             settings_helpers.set_effect_values(self, state['effects'])
             self.folder_path.set(state['folder_path'])
+            for name, value in state.get('mask_sliders', {}).items():
+                getattr(self, name).set(value)
             self.blend_image_pil = state['blend_image_pil']
             self.blend_filename_var.set(state['blend_filename'])
             self.palette_format_var.set(state['palette_format'])
@@ -1112,6 +1127,7 @@ class App:
             "ascii": float(self.ascii_slider.get()),
             "ascii_mode": self.ascii_mode_var.get(),
             "effect_order": self.effect_order_var.get(),
+            "mask": mask_helpers.snapshot(self),
         }
 
     def _get_active_video_effect_keys(self, effect_values=None):
@@ -1382,6 +1398,13 @@ class App:
             settings_helpers.set_effect_values(self, settings_helpers.default_effect_settings(self))
             self.blend_image_pil = None
             self.blend_filename_var.set("No file")
+            self.mask_image = None
+            self.mask_enabled_var.set(False)
+            self.mask_invert_var.set(False)
+            self.mask_paint_var.set(False)
+            self._mask_layers = None
+            self._mask_from_brightness = False
+            self._style_paint_button()
             self._sync_crop_controls_to_image(reset_values=True)
             self.clear_animation_frames()
             self._reset_palette_output("Ready to extract a palette from the current preview.")
@@ -2702,6 +2725,9 @@ class App:
         new_width = max(1, int(img_width * ratio))
         new_height = max(1, int(img_height * ratio))
         resized_img = img.resize((new_width, new_height), Image.LANCZOS)
+        self._display_rect = ((canvas_width - new_width) / 2, (canvas_height - new_height) / 2, new_width, new_height)
+        if not self._comparing:
+            resized_img = mask_helpers.display_overlay(self, resized_img)
 
         self._split_images = None
         if self.split_view_var.get() and not self._comparing and self.current_pil_image is not None:
@@ -2743,6 +2769,64 @@ class App:
             x0, y0, x1, y1 = self.canvas.bbox(label)
             box = self.canvas.create_rectangle(x0 - 4, y0 - 2, x1 + 4, y1 + 2, fill="#000000", outline="")
             self.canvas.tag_lower(box, label)
+
+    # ---------------------------------------------------------- mask
+
+    MASK_SLIDERS = ("mask_size_slider", "mask_softness_slider", "mask_threshold_slider")
+
+    def mask_state(self):
+        return (self.mask_image, bool(self.mask_enabled_var.get()), bool(self.mask_invert_var.get()))
+
+    def restore_mask_state(self, state):
+        self.mask_image, enabled, invert = state
+        self.mask_enabled_var.set(enabled)
+        self.mask_invert_var.set(invert)
+        self._mask_from_brightness = False
+
+    def _painting(self):
+        return self.mask_paint_var.get() and self.current_pil_image is not None
+
+    def _on_canvas_press(self, event):
+        if self._painting():
+            mask_helpers.begin_stroke(self, event)
+        else:
+            self._drag_split_view(event)
+
+    def _on_canvas_drag(self, event):
+        if self._stroke_last is not None:
+            mask_helpers.continue_stroke(self, event)
+        else:
+            self._drag_split_view(event)
+        self._draw_brush_cursor(event)
+
+    def _on_canvas_release(self, event):
+        mask_helpers.end_stroke(self, event)
+
+    def _draw_brush_cursor(self, event=None):
+        self.canvas.delete("brush_cursor")
+        if event is None or not self._painting():
+            return
+        radius = self.mask_size_slider.get() / 2.0
+        self.canvas.create_oval(event.x - radius, event.y - radius, event.x + radius, event.y + radius,
+                                outline=self.theme["accent"], tags="brush_cursor")
+
+    def _style_paint_button(self):
+        button = getattr(self, "paint_button", None)
+        if button is None or not button.winfo_exists():
+            return
+        on = self.mask_paint_var.get()
+        button.configure(text="Paint on Preview: On" if on else "Paint on Preview: Off",
+                         **self._small_button_style(self.theme["accent_soft"] if on else None))
+        self.canvas.configure(cursor="crosshair" if on else "")
+
+    def toggle_mask_painting(self):
+        self.mask_paint_var.set(not self.mask_paint_var.get())
+        self._style_paint_button()
+
+    def update_mask_view(self, _=None):
+        """Show Mask changed: redraw the preview only."""
+        if self.pipeline_image is not None and not self._comparing:
+            self.display_image(self.pipeline_image)
 
     def _drag_split_view(self, event):
         if self._split_images is None:

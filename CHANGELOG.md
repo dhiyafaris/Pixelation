@@ -8,6 +8,16 @@ this file lists every change made to the original.
 
 ## Unreleased
 
+### Added
+- Mask tab: choose where the effects show. Paint on the preview with a
+  Brush or Eraser (size and softness), or start from a quick shape:
+  Gradient (top, bottom, left or right), Circle, or Bright Areas with a
+  live threshold. Use Mask, Invert Mask, Show Mask on Preview (tints the
+  masked area), Fill and Clear. Brush strokes and shapes are undoable.
+  The mask follows the image at any size, so the export matches the
+  preview, and it is used by video, Glitch Loop and Batch too. Masks are
+  kept per image and are not saved in presets.
+
 ### Fixed
 - The app window showed Tk's default feather icon instead of an app icon.
   It now uses the Pixelation icon in the title bar and taskbar, when
@@ -16,6 +26,8 @@ this file lists every change made to the original.
 ### Changed
 - New Pixelation app icon (a pixel-art "P" with a glitch ghost), used for
   the window and the Windows and macOS builds.
+- The smallest window size is now 1010 x 660 (was 920 x 660), so all
+  eleven sidebar tabs fit.
 
 ### Removed
 - The leftover text placeholder `icon.ico`.
