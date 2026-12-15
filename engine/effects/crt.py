@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image, ImageFilter
 
-from engine.effects.seeded import make_rng, reference_index_maps
+from engine.effects.seeded import field_cache, make_rng, read_only, reference_index_maps
 
 
 def apply_horizontal_distortion(image, strength):
@@ -43,17 +43,8 @@ def apply_screen_curvature(image, strength):
         return image
 
     height, width = arr.shape[:2]
-    y_indices, x_indices = np.indices((height, width), dtype=np.float32)
-    center_x = max((width - 1) / 2.0, 1.0)
-    center_y = max((height - 1) / 2.0, 1.0)
-
-    x_norm = (x_indices - center_x) / center_x
-    y_norm = (y_indices - center_y) / center_y
-    radial = x_norm ** 2 + y_norm ** 2
-
     amount = strength / 100.0
-    edge_mask = 1.0 - np.clip(radial * 0.18 * amount, 0.0, 0.22)
-    arr[..., :3] *= edge_mask[..., np.newaxis]
+    arr[..., :3] *= _curvature_mask(height, width, amount)
 
     inset_x = int(width * 0.015 * amount)
     inset_y = int(height * 0.015 * amount)
@@ -65,6 +56,18 @@ def apply_screen_curvature(image, strength):
         return canvas
 
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8), mode=image.mode)
+
+
+@field_cache()
+def _curvature_mask(height, width, amount):
+    y_indices, x_indices = np.indices((height, width), dtype=np.float32)
+    center_x = max((width - 1) / 2.0, 1.0)
+    center_y = max((height - 1) / 2.0, 1.0)
+    x_norm = (x_indices - center_x) / center_x
+    y_norm = (y_indices - center_y) / center_y
+    radial = x_norm ** 2 + y_norm ** 2
+    edge_mask = 1.0 - np.clip(radial * 0.18 * amount, 0.0, 0.22)
+    return read_only(edge_mask[..., np.newaxis])
 
 
 def apply_phosphor_glow(image, strength, render_scale=1.0):
@@ -97,11 +100,15 @@ def apply_static_noise(image, strength, seed=0, render_scale=1.0):
         return image
 
     amplitude = 5.0 + (strength / 100.0) * 35.0
-    rows, cols, ref_h, ref_w = reference_index_maps(arr.shape[0], arr.shape[1], render_scale)
-    noise = make_rng(seed, 5).normal(0.0, amplitude, size=(ref_h, ref_w, 3)).astype(np.float32)
-    noise = noise[rows][:, cols]
-    arr[..., :3] += noise
+    arr[..., :3] += _noise_field(arr.shape[0], arr.shape[1], render_scale, seed, amplitude)
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8), mode=image.mode)
+
+
+@field_cache()
+def _noise_field(height, width, render_scale, seed, amplitude):
+    rows, cols, ref_h, ref_w = reference_index_maps(height, width, render_scale)
+    noise = make_rng(seed, 5).normal(0.0, amplitude, size=(ref_h, ref_w, 3)).astype(np.float32)
+    return read_only(noise[rows][:, cols])
 
 
 def apply_scanlines(image, intensity, render_scale=1.0):
@@ -161,16 +168,18 @@ def apply_vignette(image, strength):
     if arr.ndim != 3 or arr.shape[2] < 3:
         return image
 
-    height, width = arr.shape[:2]
+    arr[..., :3] *= _vignette_mask(arr.shape[0], arr.shape[1], amount)
+
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8), mode=image.mode)
+
+
+@field_cache()
+def _vignette_mask(height, width, amount):
     y_indices, x_indices = np.ogrid[:height, :width]
     center_x = max((width - 1) / 2.0, 1.0)
     center_y = max((height - 1) / 2.0, 1.0)
-
     distance = np.sqrt(((x_indices - center_x) / center_x) ** 2 + ((y_indices - center_y) / center_y) ** 2)
     distance = np.clip(distance / np.sqrt(2.0), 0.0, 1.0)
-
     mask = 1.0 - (0.85 * amount * (distance ** 1.8))
     mask = np.clip(mask, 0.15, 1.0)
-    arr[..., :3] *= mask[..., np.newaxis]
-
-    return Image.fromarray(arr.clip(0, 255).astype(np.uint8), mode=image.mode)
+    return read_only(mask[..., np.newaxis])

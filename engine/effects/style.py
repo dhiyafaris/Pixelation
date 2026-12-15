@@ -10,7 +10,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from engine.effects.seeded import make_rng, reference_index_maps, reference_size
+from engine.effects.seeded import field_cache, make_rng, read_only, reference_index_maps, reference_size
 
 # Dark -> light color stops.
 GRADIENTS = {
@@ -86,14 +86,25 @@ def palette_map(image, name):
         return image
     rgb, alpha = _split(image)
     palette = _hex_rgb(colors)
-    flat = rgb.reshape(-1, 3)
-    nearest = np.empty(len(flat), dtype=np.int64)
-    # In chunks, to keep memory low on big photos.
-    for start in range(0, len(flat), 1 << 18):
-        chunk = flat[start:start + (1 << 18)]
+    rgb8 = rgb.astype(np.uint32)
+    keys = (rgb8[..., 0] << 16 | rgb8[..., 1] << 8 | rgb8[..., 2]).ravel()
+    # Remember the nearest palette color of every RGB value seen so far, so
+    # each distinct color is only measured once (big speed-up while editing).
+    lut = _palette_lut(name)
+    missing = np.unique(keys[lut[keys] < 0])
+    for start in range(0, len(missing), 1 << 18):  # in chunks, to keep memory low
+        chunk_keys = missing[start:start + (1 << 18)]
+        chunk = np.stack([(chunk_keys >> 16) & 255, (chunk_keys >> 8) & 255, chunk_keys & 255],
+                         axis=1).astype(np.float32)
         dist = ((chunk[:, None, :] - palette[None, :, :]) ** 2).sum(axis=2)
-        nearest[start:start + len(chunk)] = dist.argmin(axis=1)
-    return _join(palette[nearest].reshape(rgb.shape), alpha)
+        lut[chunk_keys] = dist.argmin(axis=1)
+    return _join(palette[lut[keys]].reshape(rgb.shape), alpha)
+
+
+@lru_cache(maxsize=2)
+def _palette_lut(name):
+    """Nearest-color table for one palette, indexed by 0xRRGGBB; -1 = not computed yet."""
+    return np.full(1 << 24, -1, dtype=np.int8)
 
 
 # ---------------------------------------------------------------- halftone
@@ -178,13 +189,17 @@ def film_grain(image, amount, seed=0, render_scale=1.0):
     if image is None or amount <= 0:
         return image
     rgb, alpha = _split(image)
-    h, w = rgb.shape[:2]
-    rows, cols, ref_h, ref_w = reference_index_maps(h, w, render_scale)
-    noise = make_rng(seed, _SALT_GRAIN).normal(0.0, 1.0, (ref_h, ref_w)).astype(np.float32)
-    grain = noise[rows[:, None], cols[None, :]] * (float(amount) * 0.6)
+    grain = _grain_field(rgb.shape[0], rgb.shape[1], render_scale, seed) * (float(amount) * 0.6)
     # Grain shows most in the midtones, like real film.
     mid = 1.0 - np.abs(_luma(rgb) / 127.5 - 1.0) * 0.6
     return _join(rgb + (grain * mid)[..., None], alpha)
+
+
+@field_cache()
+def _grain_field(h, w, render_scale, seed):
+    rows, cols, ref_h, ref_w = reference_index_maps(h, w, render_scale)
+    noise = make_rng(seed, _SALT_GRAIN).normal(0.0, 1.0, (ref_h, ref_w)).astype(np.float32)
+    return read_only(noise[rows[:, None], cols[None, :]])
 
 
 def light_leak(image, amount, seed=0, render_scale=1.0):
@@ -192,7 +207,14 @@ def light_leak(image, amount, seed=0, render_scale=1.0):
     if image is None or amount <= 0:
         return image
     rgb, alpha = _split(image)
-    h, w = rgb.shape[:2]
+    leak = _leak_field(rgb.shape[0], rgb.shape[1], seed, amount)
+    # Screen blend.
+    out = 255.0 - (255.0 - rgb) * (255.0 - leak) / 255.0
+    return _join(out, alpha)
+
+
+@field_cache()
+def _leak_field(h, w, seed, amount):
     rng = make_rng(seed, _SALT_LEAK)
     yy = (np.arange(h, dtype=np.float32) / max(1, h - 1))[:, None]
     xx = (np.arange(w, dtype=np.float32) / max(1, w - 1))[None, :]
@@ -214,10 +236,7 @@ def light_leak(image, amount, seed=0, render_scale=1.0):
         falloff = np.clip(1.0 - d / spread, 0.0, 1.0) ** 1.5
         leak += falloff[..., None] * color
     leak *= 1.3 * float(amount) / 100.0
-    leak = np.minimum(leak, 255.0)
-    # Screen blend.
-    out = 255.0 - (255.0 - rgb) * (255.0 - leak) / 255.0
-    return _join(out, alpha)
+    return read_only(np.minimum(leak, 255.0))
 
 
 # ---------------------------------------------------------------- ASCII

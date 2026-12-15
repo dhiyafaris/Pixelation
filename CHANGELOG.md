@@ -26,6 +26,12 @@ this file lists every change made to the original.
 ### Changed
 - New Pixelation app icon (a pixel-art "P" with a glitch ghost), used for
   the window and the Windows and macOS builds.
+- Faster preview with many effects on (about 30% with a heavy stack).
+  Palette Map is about 8x faster (exports too). Static Noise, Film Grain,
+  Light Leak, Vignette, Screen Curvature, Kaleidoscope and angled Pixel
+  Sort reuse their noise and masks while other sliders move, and
+  Saturation, Contrast and Invert are skipped when they are off. The
+  output is pixel-identical to before.
 - The smallest window size is now 1010 x 660 (was 920 x 660), so all
   eleven sidebar tabs fit.
 
