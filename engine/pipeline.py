@@ -132,9 +132,13 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
         # the full-resolution export matches the preview appearance.
         render_scale = base_source.size[0] / max(1, preview_size[0])
 
-    img = process_effects_on_image(app, base_source, effect_values=effect_values, render_scale=render_scale, seed=seed)
+    after_step = mask_helpers.step_masker(effect_values.get("mask"), base_reference_size,
+                                          app._get_active_crop_box(base_reference_size))
+    img = process_effects_on_image(app, base_source, effect_values=effect_values, render_scale=render_scale,
+                                   seed=seed, after_step=after_step)
     if blend_source is not None:
-        overlay_processed = process_effects_on_image(app, blend_source, effect_values=effect_values, render_scale=render_scale, seed=seed)
+        overlay_processed = process_effects_on_image(app, blend_source, effect_values=effect_values,
+                                                     render_scale=render_scale, seed=seed, after_step=after_step)
         blend_factor = float(app.blend_slider.get()) if hasattr(app, "blend_slider") else 0.0
         if blend_factor > 0.0:
             img = effects.blend_images(img, overlay_processed, blend_factor)
@@ -143,7 +147,8 @@ def render_frame_with_values(app, source_image, effect_values, for_preview=False
         return None
 
     img = app._apply_manual_blending(img, frame_index=frame_index)
-    img = apply_crt_effects(app, img, effect_values=effect_values, render_scale=render_scale, seed=seed)
+    img = apply_crt_effects(app, img, effect_values=effect_values, render_scale=render_scale, seed=seed,
+                            after_step=after_step)
     img = app.apply_export_compression(img)
     if layers_out is not None:
         layers_out["layers"] = (base_source, img)
@@ -175,22 +180,22 @@ def apply_pipeline(app, draft_scale=None):
             app.display_image(preview_img)
 
 
-def process_effects_on_image(app, pil_img, effect_values=None, render_scale=1.0, seed=0):
+def process_effects_on_image(app, pil_img, effect_values=None, render_scale=1.0, seed=0, after_step=None):
     """Run the core effect steps (before blending) on one image."""
     if pil_img is None:
         return None
     if effect_values is None:
         effect_values = app._collect_effect_values()
-    ctx = RenderContext(seed=seed, render_scale=render_scale)
+    ctx = RenderContext(seed=seed, render_scale=render_scale, after_step=after_step)
     steps = ordered_steps(CORE_STEPS, effect_values.get("effect_order"))
     return run_steps(pil_img, steps, effect_values, ctx)
 
 
-def apply_crt_effects(app, img, effect_values=None, render_scale=1.0, seed=0):
+def apply_crt_effects(app, img, effect_values=None, render_scale=1.0, seed=0, after_step=None):
     """Run the finish (CRT/screen) effect steps on the blended result."""
     if img is None:
         return None
     if effect_values is None:
         effect_values = app._collect_effect_values()
-    ctx = RenderContext(seed=seed, render_scale=render_scale)
+    ctx = RenderContext(seed=seed, render_scale=render_scale, after_step=after_step)
     return run_steps(img, FINISH_STEPS, effect_values, ctx)

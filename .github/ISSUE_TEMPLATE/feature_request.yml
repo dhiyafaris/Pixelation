@@ -1,0 +1,17 @@
+name: Feature idea
+description: An effect, tool or change you'd like to see.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What's the idea?
+      placeholder: A "melt upward" option for Pixel Drag.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for?
+    validations:
+      required: false

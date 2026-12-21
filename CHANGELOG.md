@@ -6,11 +6,73 @@ by naked-on-the-bus (Copyright (c) 2026), shared under the original
 Weird Pixelator Custom Non-Commercial License v1.0. As that license requires,
 this file lists every change made to the original.
 
-## Unreleased
+## 2.2.0 - 2026-12-21
 
 ### Added
+- Looks: a "Pick a Look..." menu on the Adjust tab with 16
+  ready-made styles: VHS Tape, Corrupted JPEG, Thermal Cam, Night Vision,
+  Game Boy, PICO-8 Dream, 1-Bit Print, Pixel Melt, Acid Melt, Old CRT, Neon
+  Ghost, Kaleido Trip, Comic Dots, ASCII Terminal, Slit-Scan and Signal Lost.
+  Picking one resets the other effects, keeps the glitch seed and is one
+  undo step. (`utils/looks.py`; the Randomize card is now "Looks &
+  Randomize".)
+- Locks for Randomize: click a slider's or dropdown's name to lock it (it
+  changes color and says "locked"). Randomize Effects leaves locked controls
+  alone, along with the rest of that effect (locking Sort Angle keeps all of
+  Pixel Sort Pro). Click the name again to unlock. Locks last until the app
+  closes.
+- Save Before/After (Finish tab, next to Save As): the original and the
+  result in one image with BEFORE and AFTER tags. Side by side, or stacked
+  for wide images. It follows the crop and the Export Size.
+- Glitch Loop motion: Pulse (effects ease down and back up), Hue Cycle (a
+  full turn of the color wheel) and Sort Spin (Pixel Sort Pro's angle goes
+  all the way round), plus a "New glitch each frame" switch. Every motion
+  ends where it started, so the loop has no visible jump. If every frame
+  comes out the same, the status line says so and suggests what to add.
+- Mask Applies To (Mask tab): turn on "Only these effects" and tick the
+  effects the mask should cover; the rest show everywhere. For example,
+  keep a gradient map on the subject only while RGB Shift covers the whole
+  picture. Undoable, like the rest of the mask.
+- Error log: errors now go to `pixelation.log` in the settings folder (kept
+  under 512 KB). When something breaks, a message offers to open the log
+  folder and a bug report. Settings has new Report a Bug and Open Log Folder
+  buttons. The bug report form fills in the version and system; the log is
+  never sent anywhere.
+- Quick tips on first launch (five short tips); open them again from
+  Settings > Show Tips.
+- GitHub issue forms for bug reports and feature ideas.
+- Linux AppImage: the release workflow also builds
+  `Pixelation-x86_64.AppImage` (`scripts/build_appimage.sh`). If that step
+  fails, the release still goes out with the other files.
+- Scoop manifest (`bucket/pixelation.json`) for installing on Windows with
+  Scoop.
 - README banner (`docs/banner.jpg`) and a social preview image for the
   repository (`docs/social-preview.jpg`).
+- README: a Download section near the top, a note on the Windows
+  SmartScreen warning, a demo GIF (`docs/demo.gif`) and an app screenshot
+  (`docs/screenshot.jpg`).
+- `tests/smoke_test.py`: starts the app and renders once per setting (every
+  effect slider at both ends, every dropdown option, every Look, and a mask
+  that covers only one effect) to catch crashes.
+- Checks workflow (`.github/workflows/checks.yml`): runs pyflakes and the
+  smoke test on every pull request and on pushes to main.
+
+### Changed
+- Downloads are about half the size (the Windows zip goes from about
+  138 MB to about 70 MB). The Image Converter now uses Pillow, plus
+  pillow-heif for HEIF, instead of the `imageconvert` package, which pulled
+  in PyMuPDF, reportlab and rawpy that the app never used. Converted images
+  look the same as before.
+- Horizontal Distortion, Screen Curvature, RGB Shift, Phosphor Glow and
+  Vignette are skipped when they're at 0 (they used to run anyway). Same
+  output, slightly faster.
+- `engine/effects/__init__.py` lists its exports in `__all__`, so the lint
+  runs clean.
+
+### Fixed
+- The preview hint said "Ctrl+V" on macOS. It now says "Cmd+V" there.
+- The Image Converter showed a confusing error if the render failed. It now
+  works in memory (no temporary files) and reports the real problem.
 
 ## 2.1.0 - 2026-12-15
 

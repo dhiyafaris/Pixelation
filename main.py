@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 import os
+import subprocess
 import sys
 import queue
 import threading
@@ -24,13 +25,14 @@ from utils import crop as crop_helpers
 from utils import video_export as video_export_helpers
 from utils import effect_settings as settings_helpers
 from utils import app_config
+from utils import error_log
+from utils import looks
 from utils.preview_worker import PreviewRenderer
 from utils import version as version_info
 from utils import mask as mask_helpers
 from ui import builders as ui_builders
 from ui import theme as ui_theme
 from ui.widgets import FlatSlider
-from imageconvert import ImageConvert
 
 class App:
     def _set_window_icon(self):
@@ -47,6 +49,8 @@ class App:
     def __init__(self, root):
         self.root = root
         self.root.title(f"Pixelation v{version_info.APP_VERSION}")
+        self.root.report_callback_exception = self._report_callback_exception
+        self._last_error_dialog = 0.0
         self._set_window_icon()
         self.is_macos = self.root.tk.call("tk", "windowingsystem") == "aqua"
 
@@ -57,6 +61,7 @@ class App:
         self.full_resolution_image = None
         self.blend_image_pil = None
         self.randomize_settings = self._create_randomize_settings()
+        self.locked_controls = set()   # control names (see effect_settings) that Randomize leaves alone
         self.preview_delay_ms = 75
         # Draft preview: while a control keeps changing and the effects are
         # slow, show a half-size render, then the full preview once it settles.
@@ -86,6 +91,8 @@ class App:
         self.animation_preview_images = []
         self.animation_status_var = tk.StringVar(value="No frames added yet.")
         self.loop_frames_var = tk.IntVar(value=12)
+        self.loop_motion_var = tk.StringVar(value=animation_helpers.LOOP_MOTIONS[0])
+        self.loop_new_seed_var = tk.BooleanVar(value=True)
         self.video_source_path = None
         self.video_fps = 12.0
         self.video_frame_count = 0
@@ -145,6 +152,8 @@ class App:
         self.mask_image = None
         self.mask_enabled_var = tk.BooleanVar(value=False)
         self.mask_invert_var = tk.BooleanVar(value=False)
+        self.mask_only_var = tk.BooleanVar(value=False)  # mask only the effects in mask_steps
+        self.mask_steps = frozenset()
         self.mask_show_var = tk.BooleanVar(value=False)
         self.mask_paint_var = tk.BooleanVar(value=False)
         self.mask_tool_var = tk.StringVar(value=mask_helpers.TOOLS[0])
@@ -164,7 +173,9 @@ class App:
         self.last_open_dir = app_config.existing_dir(saved.get("open_folder"))
         self.blend_filename_var = tk.StringVar(value="No file")
         self.preview_title_var = tk.StringVar(value="No image loaded")
-        self.preview_hint_var = tk.StringVar(value="Upload, drop or paste (Ctrl+V) an image or video to start.")
+        self.shortcut_key = "Cmd" if self.is_macos else "Ctrl"
+        self.preview_hint_var = tk.StringVar(
+            value=f"Upload, drop or paste ({self.shortcut_key}+V) an image or video to start.")
         self._slider_value_bindings = []
         self.theme = self.themes[self.theme_name_var.get()]
 
@@ -182,6 +193,8 @@ class App:
         self.root.protocol("WM_DELETE_WINDOW", self.on_app_close)
         if self._update_check_due(saved):
             self.root.after(1500, self.check_for_updates)
+        if not saved.get("tips_seen"):
+            self.root.after(700, self.show_tips)
 
     MIN_WINDOW_SIZE = (1010, 660)
 
@@ -299,6 +312,84 @@ class App:
     def open_github(self, _event=None):
         webbrowser.open(version_info.GITHUB_URL)
 
+    def tips(self):
+        key = self.shortcut_key
+        return [
+            ("Start", f"Drop an image or video on the window, click Upload, or paste one with {key}+V."),
+            ("Looks", "Pick a Look (Adjust tab) for a ready-made style, then tweak it."),
+            ("Play", "Randomize Effects makes a surprise look. Click a control's name to lock it first."),
+            ("Compare", "Hold C to see the original. Split View shows both side by side."),
+            ("Undo", f"{key}+Z undoes anything, {key}+Y brings it back."),
+            ("Save", "Save As exports the image. The Animate tab makes looping GIFs and videos."),
+        ]
+
+    def show_tips(self):
+        """A short how-to, shown once on first launch and any time from Settings."""
+        if getattr(self, "_tips_window", None) is not None and self._tips_window.winfo_exists():
+            self._tips_window.lift()
+            return
+        panel, text, muted = self.theme["panel"], self.theme["text"], self.theme["muted"]
+        win = tk.Toplevel(self.root)
+        self._tips_window = win
+        win.title("Quick tips")
+        win.configure(bg=panel)
+        win.transient(self.root)
+        win.resizable(False, False)
+        tk.Label(win, text="Quick tips", fg=self.theme.get("heading", text), bg=panel,
+                 font=self.font(14, heavy=True)).grid(row=0, column=0, columnspan=2, sticky="w", padx=16, pady=(14, 8))
+        for row, (title, body) in enumerate(self.tips(), start=1):
+            tk.Label(win, text=title, fg=self.theme["accent"], bg=panel, font=self.font(10, heavy=True),
+                     anchor="nw").grid(row=row, column=0, sticky="nw", padx=(16, 10), pady=4)
+            tk.Label(win, text=body, fg=text, bg=panel, justify="left", wraplength=360,
+                     anchor="w").grid(row=row, column=1, sticky="w", padx=(0, 16), pady=4)
+        tk.Label(win, text="You can open these again from Settings.", fg=muted, bg=panel,
+                 font=self.font(8)).grid(row=len(self.tips()) + 1, column=0, columnspan=2, sticky="w", padx=16, pady=(8, 0))
+
+        def close():
+            data = app_config.load_config()
+            data["tips_seen"] = True
+            app_config.save_config(data)
+            win.destroy()
+            self._tips_window = None
+
+        tk.Button(win, text="Got it", command=close, **self._button_style(self.theme["button_alt"])).grid(
+            row=len(self.tips()) + 2, column=0, columnspan=2, sticky="e", padx=16, pady=(10, 14))
+        win.protocol("WM_DELETE_WINDOW", close)
+        win.bind("<Escape>", lambda _event: close())
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_width()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_height()) // 3
+        win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+
+    def report_bug(self):
+        webbrowser.open(error_log.bug_report_url())
+
+    def open_log_folder(self):
+        folder = os.path.dirname(error_log.log_path())
+        os.makedirs(folder, exist_ok=True)
+        try:
+            if sys.platform == "win32":
+                os.startfile(folder)
+            else:
+                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder])
+        except OSError:
+            messagebox.showinfo("Log Folder", f"The log is in:\n{folder}")
+
+    def _report_callback_exception(self, exc_type, exc_value, exc_tb):
+        """An error in a button, slider or timer: log it, and offer a bug report (at most every 30s)."""
+        error_log.write_exception(exc_type, exc_value, exc_tb, "ui")
+        now = time.monotonic()
+        if now - self._last_error_dialog < 30:
+            return
+        self._last_error_dialog = now
+        if messagebox.askyesno(
+                "Something went wrong",
+                "Pixelation hit an error. The details are saved in its log file.\n\n"
+                "Report it on GitHub? It helps to paste the last part of the log into the report.",
+                parent=self.root):
+            self.open_log_folder()
+            self.report_bug()
+
     def on_app_close(self):
         self.save_app_config()
         self.root.destroy()
@@ -321,6 +412,60 @@ class App:
         Build or rebuild the main app shell for the current theme.
         """
         ui_builders.build_ui_shell(self)
+        self._install_locks()
+
+    # ---------------------------------------------------------- locks
+
+    def _control_name_labels(self):
+        """The name label of each effect slider and dropdown, keyed by control name."""
+        labels = {}
+        for name in settings_helpers.EFFECT_SLIDERS:
+            slider = getattr(self, name, None)
+            try:
+                header = slider.master.winfo_children()[0]
+                label = header.winfo_children()[0]
+            except (AttributeError, IndexError, tk.TclError):
+                continue
+            if isinstance(label, tk.Label):
+                labels[name] = label
+        var_names = {str(getattr(self, name)): name
+                     for name in settings_helpers.EFFECT_VARS if hasattr(self, name)}
+        stack = [self.root]
+        while stack:
+            widget = stack.pop()
+            stack.extend(widget.winfo_children())
+            if not isinstance(widget, tk.OptionMenu):
+                continue
+            name = var_names.get(str(widget.cget("textvariable")))
+            siblings = widget.master.pack_slaves()
+            index = siblings.index(widget) if widget in siblings else 0
+            if name and index > 0 and isinstance(siblings[index - 1], tk.Label):
+                labels[name] = siblings[index - 1]
+        return labels
+
+    def _install_locks(self):
+        """Click a control's name to lock it. Runs again after every theme rebuild."""
+        self._lock_labels = {}
+        for name, label in self._control_name_labels().items():
+            self._lock_labels[name] = (label, label.cget("text"))
+            label.configure(cursor="hand2")
+            label.bind("<Button-1>", lambda _event, n=name: self.toggle_lock(n))
+            self._show_lock(name)
+
+    def _show_lock(self, name):
+        label, text = self._lock_labels.get(name, (None, None))
+        if label is None or not label.winfo_exists():
+            return
+        locked = name in self.locked_controls
+        label.configure(text=f"{text}  (locked)" if locked else text,
+                        fg=self.theme["accent"] if locked else self.theme["text"])
+
+    def toggle_lock(self, name):
+        self.locked_controls ^= {name}
+        self._show_lock(name)
+
+    def _randomize_group_locked(self, key):
+        return any(name in self.locked_controls for name in settings_helpers.RANDOMIZE_GROUPS.get(key, ()))
 
     def _capture_ui_state(self):
         """
@@ -487,8 +632,14 @@ class App:
                           fg=muted, bg=panel, cursor="hand2", font=self.font(8))
         credit.bind("<Button-1>", lambda _event: webbrowser.open(version_info.ORIGINAL_URL))
         credit.pack(anchor="w", pady=(4, 0))
-        tk.Button(about, text="Check for Updates", command=lambda: self.check_for_updates(manual=True),
-                  **self._small_button_style()).pack(anchor="w", pady=(8, 0))
+        about_buttons = tk.Frame(about, bg=panel)
+        about_buttons.pack(anchor="w", pady=(8, 0))
+        for label, command in (("Check for Updates", lambda: self.check_for_updates(manual=True)),
+                               ("Show Tips", self.show_tips),
+                               ("Report a Bug", self.report_bug),
+                               ("Open Log Folder", self.open_log_folder)):
+            tk.Button(about_buttons, text=label, command=command,
+                      **self._small_button_style()).pack(side=tk.LEFT, padx=(0, 6))
 
         button_row = tk.Frame(win, bg=panel)
         button_row.grid(row=4, column=0, sticky="e", padx=12, pady=(0, 12))
@@ -1311,6 +1462,8 @@ class App:
         state = tk.NORMAL if self.is_video_mode and self.video_source_path else tk.DISABLED
         if hasattr(self, "video_preview_button"):
             self.video_preview_button.configure(state=state)
+        if hasattr(self, "before_after_button"):
+            self.before_after_button.configure(state=tk.DISABLED if self.is_video_mode else tk.NORMAL)
 
     def _update_animation_status(self):
         """
@@ -1411,6 +1564,8 @@ class App:
             self.mask_image = None
             self.mask_enabled_var.set(False)
             self.mask_invert_var.set(False)
+            self.mask_only_var.set(False)
+            self.mask_steps = frozenset()
             self.mask_paint_var.set(False)
             self._mask_layers = None
             self._mask_from_brightness = False
@@ -1536,6 +1691,7 @@ class App:
 
         self.history.schedule_commit()
         self.refresh_effect_order_list()
+        self.refresh_mask_steps_list()
 
         if self.is_video_mode:
             self._refresh_video_intensity_controls()
@@ -2050,67 +2206,37 @@ class App:
 
     def convert_image_format(self):
         """
-        Convert the current image state to the selected format using imageconvert,
-        then reload the converted image as the new working source.
+        Re-encode the current result in the chosen format (keeping that format's
+        compression artifacts) and use it as the new working image.
         """
         if self.current_pil_image is None:
             messagebox.showerror("Error", "No image loaded to convert.")
             return
 
         target_format = self.convert_format_var.get()
-        format_ext_map = {
-            "PNG": ".png", "JPEG": ".jpg", "BMP": ".bmp",
-            "TIFF": ".tiff", "WebP": ".webp", "HEIF": ".heif",
-        }
-        ext = format_ext_map.get(target_format, ".png")
-
         self.convert_status_var.set(f"Converting to {target_format}...")
         self.root.update_idletasks()
-
-        import tempfile
         try:
             final_image = self.render_current_image(for_preview=False)
             if final_image is None:
-                messagebox.showerror("Error", "Unable to render current image for conversion.")
-                self.convert_status_var.set("Conversion failed.")
-                return
-
-            with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as src_file:
-                src_path = src_file.name
-            final_image.convert("RGBA").save(src_path, format="PNG")
-
-            dst_path = src_path.replace(".png", ext)
-            if dst_path == src_path:
-                dst_path = src_path + ext
-
-            converter = ImageConvert()
-            converter.convert(src_path, dst_path, quality=95)
-
-            converted_image = Image.open(dst_path).convert("RGBA")
-            converted_image.load()
-
-            self.current_pil_image = converted_image
-            self.image_source_path = None
-            old_name = self.image_object.name if self.image_object else "Converted"
-            base_name = os.path.splitext(old_name)[0]
-            self.image_object = ImageObject(
-                name=f"{base_name}{ext}",
-                size=converted_image.size,
-                pixel_array=np.array(converted_image),
-            )
-            self.pipeline_image = converted_image.copy()
-            self.display_image(converted_image)
-            self.convert_status_var.set(f"Converted to {target_format} successfully.")
-
+                raise ValueError("Unable to render the current image.")
+            converted_image = export_helpers.reencode(final_image, target_format)
         except Exception as exc:
             messagebox.showerror("Error", f"Conversion failed:\n{exc}")
             self.convert_status_var.set("Conversion failed.")
-        finally:
-            for p in (src_path, dst_path):
-                try:
-                    os.remove(p)
-                except OSError:
-                    pass
+            return
+
+        self.current_pil_image = converted_image
+        self.image_source_path = None
+        old_name = self.image_object.name if self.image_object else "Converted"
+        self.image_object = ImageObject(
+            name=os.path.splitext(old_name)[0] + export_helpers.CONVERT_FORMATS[target_format][1],
+            size=converted_image.size,
+            pixel_array=np.array(converted_image),
+        )
+        self.pipeline_image = converted_image.copy()
+        self.display_image(converted_image)
+        self.convert_status_var.set(f"Converted to {target_format} successfully.")
 
     def _apply_manual_blend_editor_changes(self):
         """
@@ -2841,13 +2967,57 @@ class App:
     MASK_SLIDERS = ("mask_size_slider", "mask_softness_slider", "mask_threshold_slider")
 
     def mask_state(self):
-        return (self.mask_image, bool(self.mask_enabled_var.get()), bool(self.mask_invert_var.get()))
+        return (self.mask_image, bool(self.mask_enabled_var.get()), bool(self.mask_invert_var.get()),
+                bool(self.mask_only_var.get()), self.mask_steps)
 
     def restore_mask_state(self, state):
-        self.mask_image, enabled, invert = state
+        self.mask_image, enabled, invert, only, self.mask_steps = state
         self.mask_enabled_var.set(enabled)
         self.mask_invert_var.set(invert)
+        self.mask_only_var.set(only)
         self._mask_from_brightness = False
+        self._mask_steps_signature = None
+        self.refresh_mask_steps_list()
+
+    def toggle_mask_step(self, key, on):
+        self.mask_steps = self.mask_steps | {key} if on else self.mask_steps - {key}
+        self.request_preview_update(immediate=True)
+
+    def refresh_mask_steps_list(self):
+        """List the effects in use, each with a box for "the mask applies to it"."""
+        frame = getattr(self, "mask_steps_list", None)
+        if frame is None or not frame.winfo_exists():
+            return
+        if not self.mask_only_var.get():
+            if self._mask_steps_signature != "off":
+                self._mask_steps_signature = "off"
+                for child in frame.winfo_children():
+                    child.destroy()
+            return
+        values = self._collect_effect_values()
+        steps = [step for step in (*ordered_steps(CORE_STEPS, values["effect_order"]), *FINISH_STEPS)
+                 if step.in_use(values)]
+        signature = tuple(step.key for step in steps)
+        if self._mask_steps_signature == signature:
+            return
+        self._mask_steps_signature = signature
+        for child in frame.winfo_children():
+            child.destroy()
+        panel, fg = self.theme["panel"], self.theme["text"]
+        if not steps:
+            tk.Label(frame, text="Turn on an effect to choose it here.", fg=self.theme["muted"],
+                     bg=panel, anchor="w").pack(fill=tk.X)
+            return
+        columns = (tk.Frame(frame, bg=panel), tk.Frame(frame, bg=panel))
+        for column in columns:
+            column.pack(side=tk.LEFT, fill=tk.X, expand=True, anchor="n")
+        for index, step in enumerate(steps):
+            var = tk.BooleanVar(value=step.key in self.mask_steps)
+            tk.Checkbutton(
+                columns[index % 2], text=step.label, variable=var, anchor="w",
+                command=lambda key=step.key, v=var: self.toggle_mask_step(key, v.get()),
+                bg=panel, fg=fg, activebackground=panel, activeforeground=fg, selectcolor=self.theme["field"],
+            ).pack(fill=tk.X)
 
     def _painting(self):
         return self.mask_paint_var.get() and self.current_pil_image is not None
@@ -3060,6 +3230,17 @@ class App:
         settings_helpers.apply_effect_settings(self, settings)
         self.history.commit()
 
+    def apply_look(self, name):
+        """Apply a built-in look from the Looks menu (one undo step), keeping the glitch seed."""
+        if name in looks.LOOKS:
+            # Start from defaults, but keep the user's effect order and save style.
+            base = settings_helpers.default_effect_settings(self)
+            for key in ("effect_order_var", "export_compression_var"):
+                base[key] = getattr(self, key).get()
+            settings_helpers.apply_effect_settings(self, looks.look_settings(name, base))
+            self.history.commit()
+        self.looks_var.set(ui_builders.LOOKS_PROMPT)
+
     def _enable_drop_target(self, widgets):
         return media_io_helpers.enable_drop_target(self, widgets)
 
@@ -3105,7 +3286,9 @@ class App:
         """
         import random
         # Randomize only the parameters enabled in settings
-        get = lambda key, default=True: self.randomize_settings.get(key, tk.BooleanVar(value=default)).get()
+        def get(key):
+            enabled = key in self.randomize_settings and self.randomize_settings[key].get()
+            return enabled and not self._randomize_group_locked(key)
 
         self.begin_bulk_update()
         try:
@@ -3354,6 +3537,35 @@ class App:
         except Exception as e:
             messagebox.showerror("Error", f"Failed to save image: {e}")
 
+    def save_before_after(self):
+        """Save the original and the result in one image, for sharing."""
+        if self.image_object is None or self.current_pil_image is None or self.is_video_mode:
+            messagebox.showerror("Error", "Load an image first.")
+            return
+        factor = export_helpers.export_scale_factor(self)
+        size = self._crop_to_visible_area(self.current_pil_image).size
+        sheet_size = (size[0], size[1] * 2) if size[0] > size[1] else (size[0] * 2, size[1])
+        size_error = export_helpers.check_export_size(sheet_size, factor)
+        if size_error:
+            messagebox.showerror("Error", size_error)
+            return
+        file_path = export_helpers.ask_save_file(
+            self, "Save Before/After", ".png",
+            [("PNG Image", "*.png"), ("JPEG Image", "*.jpg *.jpeg")], "Pixelation_Before_After.png")
+        if not file_path:
+            return
+
+        def export():
+            after = self.render_current_image(for_preview=False)
+            if after is None:
+                raise ValueError("nothing to render")
+            before = self._crop_to_visible_area(self.current_pil_image)
+            sheet = export_helpers.before_after_image(before, after, divider_color=self.theme["accent"])
+            export_helpers.upscale_for_export(sheet, factor).save(file_path)
+
+        export_helpers.run_export_with_feedback(
+            export, "Failed to save before/after image", f"Before/after image saved to {file_path}")
+
     def save_as(self):
         """
         Save the current media: image as PNG or video as MP4.
@@ -3497,6 +3709,14 @@ class App:
 
 
 if __name__ == "__main__":
+    error_log.install()
     root = tk.Tk()
-    app = App(root)
+    try:
+        app = App(root)
+    except Exception:
+        error_log.write_exception(*sys.exc_info(), "startup")
+        messagebox.showerror(
+            "Pixelation couldn't start",
+            f"Something went wrong while starting. The details are saved in:\n{error_log.log_path()}")
+        sys.exit(1)
     root.mainloop()

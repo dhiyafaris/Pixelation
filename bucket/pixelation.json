@@ -1,0 +1,32 @@
+{
+    "version": "2.2.0",
+    "description": "Glitch-art editor for images and video: pixel sort, datamosh, CRT, palettes and more.",
+    "homepage": "https://pixelation.space.fast/",
+    "license": {
+        "identifier": "Weird Pixelator Custom Non-Commercial License v1.0",
+        "url": "https://github.com/dhiyafaris/Pixelation/blob/main/LICENSE"
+    },
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/dhiyafaris/Pixelation/releases/download/v2.2.0/Pixelation.Windows.zip",
+            "hash": "FILL_IN_AFTER_RELEASE"
+        }
+    },
+    "extract_dir": "Pixelation",
+    "shortcuts": [
+        [
+            "Pixelation.exe",
+            "Pixelation"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/dhiyafaris/Pixelation"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/dhiyafaris/Pixelation/releases/download/v$version/Pixelation.Windows.zip"
+            }
+        }
+    }
+}

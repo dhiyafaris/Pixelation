@@ -1,0 +1,46 @@
+name: Bug report
+description: Something broke, crashed or looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! If you opened this from the app (Settings → Report a Bug), the version and system are already filled in.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what went wrong?
+      placeholder: I turned on Pixel Sort, dragged the angle slider and the app froze.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Pixelation version
+      description: Shown in the window title and in Settings.
+      placeholder: "2.2.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, Ubuntu 24.04, macOS 15...
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log (optional)
+      description: |
+        Settings → Open Log Folder, then copy the last entry from pixelation.log. It may show file paths from your computer, so remove anything you don't want to share.
+      render: text
+    validations:
+      required: false

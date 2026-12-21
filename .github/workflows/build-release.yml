@@ -121,6 +121,20 @@ jobs:
           path: "dist/Pixelation Linux.tar.gz"
           if-no-files-found: error
 
+      # The AppImage is a bonus: if it fails, the release still goes out without it.
+      - name: Build Linux AppImage
+        id: appimage
+        continue-on-error: true
+        run: bash scripts/build_appimage.sh
+
+      - name: Upload Linux AppImage
+        if: steps.appimage.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixelation-appimage
+          path: dist/Pixelation-x86_64.AppImage
+          if-no-files-found: warn
+
   release:
     needs: [build-windows, build-macos, build-linux]
     # Runs when Windows and Linux built; macOS may be skipped (option off).
@@ -138,15 +152,26 @@ jobs:
           git tag "${{ github.event.inputs.version }}"
           git push origin "${{ github.event.inputs.version }}"
 
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
       - name: Write release notes from CHANGELOG.md
         env:
           TAG: ${{ github.event.inputs.version }}
           INCLUDE_MACOS: ${{ inputs.include_macos }}
         run: |
+          downloads="**Windows** \`Pixelation.Windows.zip\`"
           if [ "$INCLUDE_MACOS" = "true" ]; then
-            downloads="**Windows** \`Pixelation.Windows.zip\` · **macOS** \`Pixelation.macOS.zip\` · **Linux** \`Pixelation.Linux.tar.gz\`"
-          else
-            downloads="**Windows** \`Pixelation.Windows.zip\` · **Linux** \`Pixelation.Linux.tar.gz\` (macOS coming later)"
+            downloads="$downloads · **macOS** \`Pixelation.macOS.zip\`"
+          fi
+          downloads="$downloads · **Linux** \`Pixelation.Linux.tar.gz\`"
+          if [ -f artifacts/pixelation-appimage/Pixelation-x86_64.AppImage ]; then
+            downloads="$downloads or \`Pixelation-x86_64.AppImage\`"
+          fi
+          if [ "$INCLUDE_MACOS" != "true" ]; then
+            downloads="$downloads (macOS coming later)"
           fi
           {
             echo "Based on [Weird Pixelator](https://github.com/naked-on-the-bus/Weird-Pixelator) by naked-on-the-bus,"
@@ -160,11 +185,6 @@ jobs:
             ' CHANGELOG.md
           } > release_notes.md
 
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -177,3 +197,4 @@ jobs:
             artifacts/pixelation-windows/Pixelation Windows.zip
             artifacts/pixelation-macos/Pixelation macOS.zip
             artifacts/pixelation-linux/Pixelation Linux.tar.gz
+            artifacts/pixelation-appimage/Pixelation-x86_64.AppImage

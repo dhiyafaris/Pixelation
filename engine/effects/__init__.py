@@ -6,7 +6,7 @@ To add a new effect:
        def my_effect(image, parameter, ..., render_scale=1.0):
    Use render_scale to normalize pixel-based parameters so the effect
    looks the same at any resolution.
-3. Import and expose the function(s) here.
+3. Import the function(s) here and add their names to __all__.
 """
 
 from engine.effects.pixelate import pixelate
@@ -61,3 +61,57 @@ from engine.effects.distort import (
     MIRROR_MODES,
     XOR_MODES,
 )
+
+__all__ = [
+    "pixelate",
+    "adjust_hue",
+    "adjust_saturation",
+    "adjust_contrast",
+    "adjust_invert",
+    "invert_image",
+    "reduce_colors",
+    "reduce_colors_legacy",
+    "apply_data_bending",
+    "apply_datamosh",
+    "apply_horizontal_distortion",
+    "apply_screen_curvature",
+    "apply_phosphor_glow",
+    "apply_static_noise",
+    "apply_scanlines",
+    "apply_rgb_shift",
+    "apply_vignette",
+    "blend_images",
+    "randomize_pixels",
+    "apply_export_compression",
+    "extract_palette",
+    "dither",
+    "vhs_tracking",
+    "swap_channels",
+    "DITHER_MODES",
+    "CHANNEL_SWAPS",
+    "pixel_sort",
+    "SORT_BY",
+    "gradient_map",
+    "palette_map",
+    "halftone",
+    "neon_edges",
+    "film_grain",
+    "light_leak",
+    "ascii_art",
+    "GRADIENTS",
+    "PALETTES",
+    "HALFTONE_MODES",
+    "ASCII_MODES",
+    "wave",
+    "pixel_drag",
+    "tile_shuffle",
+    "mirror",
+    "jpeg_generation_loss",
+    "bit_crush",
+    "interlace",
+    "WAVE_MODES",
+    "DRAG_DIRECTIONS",
+    "TILE_MODES",
+    "MIRROR_MODES",
+    "XOR_MODES",
+]
