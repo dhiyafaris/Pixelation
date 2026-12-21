@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import copy_metadata
 
 APP_NAME = 'Pixelation'
 METADATA_DATAS = []
-for dist_name in ('imageio', 'imageio-ffmpeg', 'Pillow', 'imageconvert'):
+for dist_name in ('imageio', 'imageio-ffmpeg', 'Pillow', 'pillow-heif'):
     try:
         METADATA_DATAS += copy_metadata(dist_name)
     except Exception:

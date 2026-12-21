@@ -3,9 +3,12 @@ from tkinter import ttk
 
 from engine import effects
 from utils import export as export_helpers
-from utils.animation import LOOP_FRAME_RANGE
+from utils.animation import LOOP_FRAME_RANGE, LOOP_MOTIONS
 from utils import version as version_info
 from utils import mask as mask_helpers
+from utils import looks
+
+LOOKS_PROMPT = "Pick a Look..."
 
 
 def build_ui_shell(app):
@@ -389,8 +392,12 @@ def build_adjust_tab(app):
     )
     app.invert_button.pack(fill=tk.X, pady=(4, 0))
 
-    app.randomize_frame, randomize_body = app._create_card(app.edit_body, "Randomize")
+    app.randomize_frame, randomize_body = app._create_card(app.edit_body, "Looks & Randomize")
     app.randomize_frame.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(0, 8))
+    app.looks_var = tk.StringVar(value=LOOKS_PROMPT)
+    app.looks_menu = tk.OptionMenu(randomize_body, app.looks_var, *looks.LOOKS, command=app.apply_look)
+    app._style_option_menu(app.looks_menu)
+    app.looks_menu.pack(fill=tk.X, pady=(0, 6))
     app.randomize_button = tk.Button(
         randomize_body,
         text="Randomize Effects",
@@ -398,6 +405,8 @@ def build_adjust_tab(app):
         **app._button_style(app.theme["accent_soft"] if app.theme.get("flat") else app.theme["button"])
     )
     app.randomize_button.pack(fill=tk.X)
+    tk.Label(randomize_body, text="Click a control's name to lock it.", fg=app.theme["muted"],
+             bg=app.theme["panel"], anchor="w", font=app.font(8)).pack(fill=tk.X, pady=(2, 0))
     app.reroll_seed_button = tk.Button(
         randomize_body,
         text="New Glitch Seed",
@@ -533,7 +542,7 @@ def build_glitch_tab(app):
     app.convert_format_menu = tk.OptionMenu(
         converter_body,
         app.convert_format_var,
-        "PNG", "JPEG", "BMP", "TIFF", "WebP", "HEIF",
+        *export_helpers.CONVERT_FORMATS,
     )
     app._style_option_menu(app.convert_format_menu)
     app.convert_format_menu.pack(fill=tk.X, pady=(4, 8))
@@ -720,9 +729,21 @@ def build_mask_tab(app):
     _check(app, left, "Show Mask on Preview", app.mask_show_var, app.update_mask_view)
     _button_row(app, right, [("Fill", shape("fill")), ("Clear", shape("clear"))])
 
+    steps_card, steps_body = app._create_card(
+        app.mask_body, "Mask Applies To",
+        "Leave this off and the mask covers every effect. Turn it on to mask only the effects "
+        "you tick: the rest show everywhere (so do the Blend image, manual databending and Save Style).",
+    )
+    steps_card.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+    _check(app, steps_body, "Only these effects", app.mask_only_var, refresh)
+    app.mask_steps_list = tk.Frame(steps_body, bg=app.theme["panel"])
+    app.mask_steps_list.pack(fill=tk.X, pady=(4, 0))
+    app._mask_steps_signature = None
+    app.refresh_mask_steps_list()
+
     brush_card, brush_body = app._create_card(app.mask_body, "Brush",
                                               "Turn on Paint, then drag on the preview.")
-    brush_card.grid(row=1, column=0, sticky="nsew", pady=(0, 8))
+    brush_card.grid(row=2, column=0, sticky="nsew", pady=(0, 8))
     left, right = _two_columns(app, brush_body)
     app.paint_button = tk.Button(left, command=app.toggle_mask_painting, **app._small_button_style())
     app.paint_button.pack(anchor="w", pady=(0, 8))
@@ -739,7 +760,7 @@ def build_mask_tab(app):
         app.mask_body, "Quick Shapes",
         "Each shape replaces the mask. Softness above also softens Circle and Brightness.",
     )
-    shape_card.grid(row=2, column=0, sticky="nsew")
+    shape_card.grid(row=3, column=0, sticky="nsew")
     tk.Label(shape_body, text="Gradient (effects strongest at)", fg=app.theme["text"], bg=app.theme["panel"],
              anchor="w").pack(fill=tk.X, pady=(0, 4))
     _button_row(app, shape_body, [(side, shape("gradient", side)) for side in mask_helpers.GRADIENTS])
@@ -833,6 +854,13 @@ def build_finish_tab(app):
         **app._button_style(app.theme["button"])
     )
     app.save_png_button.pack(side=tk.LEFT)
+    app.before_after_button = tk.Button(
+        button_row,
+        text="Save Before/After",
+        command=app.save_before_after,
+        **app._button_style(app.theme["button"])
+    )
+    app.before_after_button.pack(side=tk.LEFT, padx=(8, 0))
     app.video_preview_button = tk.Button(
         button_row,
         text="See Video Preview",
@@ -971,8 +999,8 @@ def build_animation_tab(app):
 def build_glitch_loop_card(app):
     loop_card, loop_body = app._create_card(
         app.animate_body, "Glitch Loop",
-        "Render the current look many times, each with a new glitch pattern. "
-        "Export it as a looping GIF, MP4 or WebP.",
+        "Render the current look many times, with a new glitch pattern and/or some motion "
+        "in each frame. Export it as a looping GIF, MP4 or WebP.",
     )
     loop_card.grid(row=1, column=0, sticky="nsew", pady=(12, 0))
 
@@ -993,6 +1021,23 @@ def build_glitch_loop_card(app):
         text="Generate Loop",
         command=app.generate_glitch_loop,
         **app._button_style(app.theme["accent_soft"])
+    ).pack(side=tk.RIGHT)
+
+    motion_row = tk.Frame(loop_body, bg=app.theme["panel"])
+    motion_row.pack(fill=tk.X, pady=(8, 0))
+    tk.Label(motion_row, text="Motion", fg=app.theme["text"], bg=app.theme["panel"]).pack(side=tk.LEFT)
+    motion_menu = tk.OptionMenu(motion_row, app.loop_motion_var, *LOOP_MOTIONS)
+    app._style_option_menu(motion_menu)
+    motion_menu.pack(side=tk.LEFT, padx=(8, 0))
+    tk.Checkbutton(
+        motion_row,
+        text="New glitch each frame",
+        variable=app.loop_new_seed_var,
+        bg=app.theme["panel"],
+        fg=app.theme["text"],
+        activebackground=app.theme["panel"],
+        activeforeground=app.theme["text"],
+        selectcolor=app.theme["field"],
     ).pack(side=tk.RIGHT)
 
 

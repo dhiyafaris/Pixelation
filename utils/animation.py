@@ -1,3 +1,4 @@
+import math
 import tkinter as tk
 from tkinter import messagebox
 
@@ -10,6 +11,30 @@ from utils import export as export_helpers
 from utils.progress import Cancelled, run_with_progress
 
 LOOP_FRAME_RANGE = (2, 60)
+LOOP_MOTIONS = ("None", "Pulse", "Hue Cycle", "Sort Spin")
+# Pulse leaves these alone: they set a direction or a range, not a strength.
+_PULSE_SKIP = {"hue", "psort_low", "psort_high", "psort_angle"}
+
+
+def loop_frame_values(values, specs, motion, index, count):
+    """
+    Effect values for frame `index` of a `count`-frame loop. Every motion
+    comes back to where it started, so the loop has no visible seam.
+    """
+    turn = index / count
+    values = dict(values)
+    if motion == "Pulse":
+        # Full strength on the first frame, easing down to 20% halfway.
+        strength = 0.6 + 0.4 * math.cos(2 * math.pi * turn)
+        for key, spec in specs.items():
+            if key in _PULSE_SKIP or spec["type"] == "bool" or key not in values:
+                continue
+            values[key] = spec["default"] + (float(values[key]) - spec["default"]) * strength
+    elif motion == "Hue Cycle":
+        values["hue"] = (float(values["hue"]) + 180.0 + 360.0 * turn) % 360.0 - 180.0
+    elif motion == "Sort Spin":
+        values["psort_angle"] = (float(values["psort_angle"]) + 360.0 * turn) % 360.0
+    return values
 
 
 def update_animation_status(app):
@@ -160,13 +185,25 @@ def generate_glitch_loop(app):
         messagebox.showerror("Error", f"Choose between {low} and {high} frames.")
         return
 
+    motion = app.loop_motion_var.get()
+    new_seed = bool(app.loop_new_seed_var.get())
+    values = app._collect_effect_values()
+    if motion == "None" and not new_seed:
+        messagebox.showerror("Error", "Every frame would look the same. Pick a Motion or turn on "
+                                      "\"New glitch each frame\".")
+        return
+    if motion == "Sort Spin" and values.get("psort_mode", "Off") == "Off":
+        messagebox.showerror("Error", "Sort Spin turns the Pixel Sort Pro angle. Pick a Sort By mode "
+                                      "on the Distort tab first.")
+        return
+
     if app.animation_frames and not messagebox.askyesno(
         "Glitch Loop", f"Replace the {len(app.animation_frames)} frame(s) you already have?"
     ):
         return
 
     source = app.current_pil_image
-    values = app._collect_effect_values()
+    specs = app._video_effect_specs()
     canvas_size = app._get_canvas_size()
 
     def work(on_progress, cancel_event):
@@ -175,7 +212,8 @@ def generate_glitch_loop(app):
             if cancel_event.is_set():
                 raise Cancelled()
             frame = pipeline.render_frame_with_values(
-                app, source, values, for_preview=False, frame_index=index, canvas_size=canvas_size
+                app, source, loop_frame_values(values, specs, motion, index, count),
+                for_preview=False, frame_index=index if new_seed else 0, canvas_size=canvas_size,
             )
             if frame is None:
                 raise ValueError("Unable to render the frame.")
@@ -186,7 +224,13 @@ def generate_glitch_loop(app):
     def on_done(frames):
         app.animation_frames = frames
         refresh_animation_preview_strip(app)
-        app.animation_status_var.set(f"{len(frames)}-frame glitch loop ready. Click Export to save it.")
+        first = frames[0].tobytes()
+        if all(frame.tobytes() == first for frame in frames[1:]):
+            app.animation_status_var.set(
+                "Every frame came out the same: this look has no random glitch in it. "
+                "Pick a Motion, or add Row Jitter, Block Shift or Noise.")
+        else:
+            app.animation_status_var.set(f"{len(frames)}-frame glitch loop ready. Click Export to save it.")
 
     run_with_progress(
         app, "Glitch Loop", count, work, on_done,

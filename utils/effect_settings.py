@@ -72,6 +72,52 @@ EFFECT_VARS = {
     "effect_order_var": "",  # comma-separated step keys; "" = default order
 }
 
+# Randomize groups -> the controls each one sets. Locking any of these controls
+# keeps the whole group as it is when the user hits Randomize.
+RANDOMIZE_GROUPS = {
+    "pixel_scale": ("pixel_slider",),
+    "jitter": ("jitter_slider",),
+    "block": ("block_slider",),
+    "sort": ("sort_slider",),
+    "hue": ("hue_slider",),
+    "saturation": ("saturation_slider",),
+    "contrast": ("contrast_slider",),
+    "invert": ("invert_state",),
+    "random_pixels": ("random_pixel_slider",),
+    "blur": ("blur_slider",),
+    "color_reducer": ("color_reducer_slider",),
+    "legacy_collapse": ("legacy_color_slider",),
+    "bending": ("bend_slider", "bend_mode_var"),
+    "datamosh": ("datamosh_slider", "datamosh_mode_var"),
+    "curvature": ("curvature_slider",),
+    "distortion": ("distortion_slider",),
+    "glow": ("glow_slider",),
+    "noise": ("noise_slider",),
+    "scanlines": ("scanline_slider",),
+    "rgb_shift": ("rgb_shift_slider",),
+    "vignette": ("vignette_slider",),
+    "dither": ("dither_mode_var", "dither_levels_slider", "dither_size_slider"),
+    "vhs": ("vhs_slider",),
+    "channel_swap": ("channel_swap_var",),
+    "wave": ("wave_mode_var", "wave_slider", "wave_length_slider"),
+    "mirror": ("mirror_mode_var",),
+    "drag": ("drag_dir_var", "drag_slider"),
+    "tile": ("tile_mode_var", "tile_slider", "tile_size_slider"),
+    "jpeg_loss": ("jpeg_loss_slider",),
+    "bit_crush": ("bit_crush_slider", "xor_mode_var"),
+    "interlace": ("interlace_slider", "interlace_size_slider"),
+    "psort": ("psort_mode_var", "psort_low_slider", "psort_high_slider", "psort_angle_slider", "psort_span_slider"),
+    "gmap": ("gmap_mode_var", "gmap_slider"),
+    "palette_map": ("palette_map_var",),
+    "halftone": ("halftone_slider", "halftone_mode_var"),
+    "neon": ("neon_slider",),
+    "grain": ("grain_slider",),
+    "leak": ("leak_slider",),
+    "ascii": ("ascii_slider", "ascii_mode_var"),
+    "blend": ("blend_slider",),
+    "compression": ("export_compression_var",),
+}
+
 PRESET_APP = "Pixelation"
 PRESET_VERSION = 1
 

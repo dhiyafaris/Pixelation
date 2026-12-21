@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import copy_metadata
 
 
 APP_NAME = 'Pixelation'
-APP_VERSION = '2.1.0'  # keep in step with utils/version.py
+APP_VERSION = '2.2.0'  # keep in step with utils/version.py
 BUNDLE_IDENTIFIER = 'io.github.dhiyafaris.pixelation'
 ICON_PATH = str(Path(SPECPATH) / 'assets' / 'icon.icns')
 INFO_PLIST = {
@@ -19,7 +19,7 @@ INFO_PLIST = {
 }
 
 DIST_METADATA = []
-for dist_name in ('imageio', 'imageio-ffmpeg', 'Pillow', 'imageconvert'):
+for dist_name in ('imageio', 'imageio-ffmpeg', 'Pillow', 'pillow-heif'):
     try:
         DIST_METADATA += copy_metadata(dist_name)
     except Exception:

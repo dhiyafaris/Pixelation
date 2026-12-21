@@ -9,7 +9,7 @@ The order of each list is the default order the effects are applied in.
 The core order can be changed by the user (values["effect_order"]).
 """
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Optional
 
 import numpy as np
 from PIL import ImageFilter
@@ -36,6 +36,9 @@ def value_float(values, key, default=0.0):
 class RenderContext:
     seed: int = 0
     render_scale: float = 1.0
+    # Optional (step_key, before, after) -> image, called after every step that
+    # runs. The mask uses it to limit chosen effects to the painted area.
+    after_step: Optional[Callable] = None
 
 
 @dataclass(frozen=True)
@@ -199,25 +202,30 @@ CORE_STEPS = (
 
 FINISH_STEPS = (
     EffectStep("distortion", "Horizontal Distortion",
-               lambda img, v, ctx: effects.apply_horizontal_distortion(img, value_int(v, "distortion"))),
+               lambda img, v, ctx: effects.apply_horizontal_distortion(img, value_int(v, "distortion")),
+               active=lambda v: value_int(v, "distortion") > 0),
     EffectStep("curvature", "Screen Curvature",
-               lambda img, v, ctx: effects.apply_screen_curvature(img, value_int(v, "curvature"))),
+               lambda img, v, ctx: effects.apply_screen_curvature(img, value_int(v, "curvature")),
+               active=lambda v: value_int(v, "curvature") > 0),
     EffectStep("scanlines", "Scanlines",
                lambda img, v, ctx: effects.apply_scanlines(
                    img, value_int(v, "scanlines"), render_scale=ctx.render_scale),
                active=lambda v: value_int(v, "scanlines") > 0),
     EffectStep("rgb_shift", "RGB Shift",
                lambda img, v, ctx: effects.apply_rgb_shift(
-                   img, value_int(v, "rgb_shift"), render_scale=ctx.render_scale)),
+                   img, value_int(v, "rgb_shift"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "rgb_shift") > 0),
     EffectStep("glow", "Phosphor Glow",
                lambda img, v, ctx: effects.apply_phosphor_glow(
-                   img, value_int(v, "glow"), render_scale=ctx.render_scale)),
+                   img, value_int(v, "glow"), render_scale=ctx.render_scale),
+               active=lambda v: value_int(v, "glow") > 0),
     EffectStep("noise", "Static Noise",
                lambda img, v, ctx: effects.apply_static_noise(
                    img, value_int(v, "noise"), seed=ctx.seed, render_scale=ctx.render_scale),
                active=lambda v: value_int(v, "noise") > 0),
     EffectStep("vignette", "Vignette",
-               lambda img, v, ctx: effects.apply_vignette(img, value_int(v, "vignette"))),
+               lambda img, v, ctx: effects.apply_vignette(img, value_int(v, "vignette")),
+               active=lambda v: value_int(v, "vignette") > 0),
 )
 
 
@@ -274,5 +282,8 @@ def run_steps(img, steps, values, ctx):
         if img is None:
             return None
         if step.active(values):
+            before = img
             img = step.apply(img, values, ctx)
+            if ctx.after_step is not None and img is not None:
+                img = ctx.after_step(step.key, before, img)
     return img

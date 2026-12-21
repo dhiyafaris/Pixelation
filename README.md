@@ -11,6 +11,29 @@ crop tools, and animation export workflows.
 > *Weird Pixelator Custom Non-Commercial License v1.0* (see `LICENSE`).
 > All changes from the original are listed in `CHANGELOG.md`.
 
+![Pixel Sort sweeping across a crow photo, from clean to melted and back](docs/demo.gif)
+
+## Download
+
+Get the latest version from the
+[Releases page](https://github.com/dhiyafaris/Pixelation/releases/latest)
+or from [pixelation.space.fast](https://pixelation.space.fast/).
+
+- Windows: download `Pixelation.Windows.zip`, unzip it and run `Pixelation.exe`.
+- Linux: download `Pixelation-x86_64.AppImage`, make it executable
+  (`chmod +x Pixelation-x86_64.AppImage`) and run it. Or get
+  `Pixelation.Linux.tar.gz`, extract it and run `./Pixelation`.
+- macOS: there's no Mac build yet. You can still run it from source (see
+  [Run Locally](#run-locally)).
+
+The first time you open it on Windows, you might see a blue box saying
+"Windows protected your PC". That's SmartScreen. It shows up for any app that
+isn't code-signed, and signing costs money that small free projects usually
+don't spend. Click **More info**, then **Run anyway**. You only have to do
+this once.
+
+![The Pixelation window: a glitched crow in the preview, with the Style tab open](docs/screenshot.jpg)
+
 ## Features
 
 - Pixelate and glitch controls (row jitter, block shift, pixel sort, etc.)
@@ -19,7 +42,10 @@ crop tools, and animation export workflows.
 - Blend image overlay workflow
 - Crop tab with presets and live dimensions
 - Animation workflow with frame capture and GIF / MP4 / animated WebP export
-- Randomized control generation for rapid exploration
+- Looks: 16 ready-made styles (VHS Tape, Game Boy, Old CRT, Signal Lost and
+  more) to start from, in the Adjust tab
+- Randomize for quick ideas. Click a control's name to lock it, and Randomize
+  leaves it alone
 - Retro FX: dithering (Bayer 4x4 / 8x8, Floyd-Steinberg), VHS tracking, RGB channel swap
 - Distort tab: wave / slit-scan, mirror and kaleidoscope, pixel drag, tile
   shuffle / rotate, JPEG generation loss, bit crush / XOR, interlace
@@ -31,15 +57,20 @@ crop tools, and animation export workflows.
 - Split View: before/after side by side with a draggable divider
 - Effect Order: change the order effects run in (Finish tab)
 - Masks: paint where the effects show, or use a gradient, circle or
-  brightness mask (Mask tab)
+  brightness mask (Mask tab). The mask can cover every effect or only the
+  ones you pick
+- Save Before/After: the original and the result in one image, ready to share
 - Shows its version and checks GitHub for a newer release (once a day at
   startup, or from Settings > Check for Updates; can be turned off)
 - Undo / redo (Ctrl+Z, Ctrl+Y) and hold-to-compare with the original (C key)
 - Save and load presets (`.json`), including the glitch seed
 - Open files by drag and drop, or paste an image with Ctrl+V
 - Three themes in Settings: Pixelation Punk (default), Light, Black & Yellow
-- Glitch Loop: render the current look as 2-60 frames, each with a new
-  glitch pattern, and export it as a looping GIF / MP4 / WebP
+- Glitch Loop: render the current look as 2-60 frames, with a new glitch
+  pattern in each and/or some motion (Pulse, Hue Cycle, Sort Spin), and export
+  it as a seamless looping GIF / MP4 / WebP
+- If something goes wrong, the error goes to `pixelation.log` and Settings has
+  Report a Bug and Open Log Folder buttons
 - Pixel-perfect export at 2x, 4x or 8x size (crisp blocks, no blur)
 - Remembers your theme, folders and window size between runs
 
@@ -57,6 +88,10 @@ crop tools, and animation export workflows.
 	- `pip install -r requirements.txt`
 3. Start the app:
 	- `python main.py`
+
+To check that every effect still renders, run `python tests/smoke_test.py`.
+It tries each slider at both ends and every dropdown option on a small image.
+The same check, plus a lint, runs on every pull request.
 
 ## Build Artifacts
 
@@ -107,6 +142,9 @@ This script:
 - builds using `Pixelation Linux.spec`
 - creates `dist/Pixelation Linux.tar.gz`
 
+Then `./scripts/build_appimage.sh` wraps that build in
+`dist/Pixelation-x86_64.AppImage` (it downloads `appimagetool` the first time).
+
 ## PyInstaller Spec Files
 
 PyInstaller `.spec` files are build recipes that make packaging deterministic.
@@ -133,6 +171,7 @@ Published release assets:
 - `Pixelation Windows.zip`
 - `Pixelation macOS.zip`
 - `Pixelation Linux.tar.gz`
+- `Pixelation-x86_64.AppImage` (left out if that step fails)
 
 ## License
 

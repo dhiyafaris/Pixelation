@@ -16,6 +16,7 @@ import traceback
 
 from engine import effects, pipeline
 from utils import crop as crop_helpers
+from utils import error_log
 
 POLL_MS = 15
 
@@ -65,6 +66,7 @@ class PreviewRenderer:
         self.app = app
         self._generation = 0
         self._shown = 0        # generation of the render on screen
+        self._last_error = None
         self._valid_after = 0  # renders requested before this are dropped
         self._job = None
         self._lock = threading.Lock()
@@ -142,7 +144,9 @@ class PreviewRenderer:
         if latest is not None:
             job, image, layers, elapsed_ms, error = latest
             if error:
-                print(error)
+                if error != self._last_error:  # the same error repeats on every render while dragging
+                    error_log.write(error, "preview")
+                self._last_error = error
             elif (job["generation"] > max(self._shown, self._valid_after)
                   and job["image"] is self.app.current_pil_image):
                 self._shown = job["generation"]

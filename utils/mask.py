@@ -121,15 +121,42 @@ def brightness_mask(source, size, threshold, softness):
 # ---------------------------------------------------------------- app glue
 
 def snapshot(app):
-    """The mask as plain values for rendering (safe to hand to a worker thread)."""
+    """
+    The mask as plain values for rendering (safe to hand to a worker thread).
+    "steps" is None when the mask covers every effect, else the step keys it covers.
+    """
     if app.mask_image is None or not app.mask_enabled_var.get():
         return None
-    return {"image": app.mask_image, "invert": bool(app.mask_invert_var.get())}
+    if not app.mask_only_var.get():
+        return {"image": app.mask_image, "invert": bool(app.mask_invert_var.get()), "steps": None}
+    # Effects re-render (in the background) while a stroke is still painting
+    # into this image, so the render gets its own copy.
+    image = app.mask_image.copy() if getattr(app, "_stroke_last", None) is not None else app.mask_image
+    return {"image": image, "invert": bool(app.mask_invert_var.get()), "steps": frozenset(app.mask_steps)}
+
+
+def step_masker(mask_values, reference_size, crop_box):
+    """
+    When the mask covers only some effects: a RenderContext.after_step hook that
+    keeps those effects inside the mask. None when the mask covers everything.
+    """
+    if not mask_values or mask_values.get("steps") is None:
+        return None
+    steps, regions = mask_values["steps"], {}
+
+    def after_step(key, before, after):
+        if key not in steps:
+            return after
+        if after.size not in regions:
+            regions[after.size] = mask_region(mask_values["image"], reference_size, crop_box, after.size)
+        return composite(after, before, regions[after.size], mask_values["invert"])
+
+    return after_step
 
 
 def apply_to_render(app, mask_values, effected, original, reference_size):
     """Blend a rendered frame with its original through the mask."""
-    if not mask_values or effected is None:
+    if not mask_values or effected is None or mask_values.get("steps") is not None:
         return effected
     crop_box = app._get_active_crop_box(reference_size)
     region = mask_region(mask_values["image"], reference_size, crop_box, effected.size)
@@ -236,6 +263,10 @@ def redraw_masked_preview(app):
     """Recombine the cached preview layers with the edited mask, without re-running the effects."""
     layers = getattr(app, "_mask_layers", None)
     values = snapshot(app)
+    if values is not None and values["steps"] is not None:
+        # The mask sits between effects, so they have to run again.
+        app.request_preview_update()
+        return
     if layers is None or values is None:
         app.request_preview_update(immediate=True)
         return
