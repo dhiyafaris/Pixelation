@@ -41,8 +41,11 @@ ln -sf pixelation.png "$appdir/.DirIcon"
 
 if [[ ! -x "$tool" ]]; then
   mkdir -p build
+  # Pinned release; the hash is the one GitHub lists for this asset.
   curl -fsSL -o "$tool" \
-    "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+    "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+  echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum -c - \
+    || { rm -f "$tool"; exit 1; }
   chmod +x "$tool"
 fi
 
