@@ -26,7 +26,8 @@ or from [pixelation.space.fast](https://pixelation.space.fast/).
 - Linux: download `Pixelation-x86_64.AppImage`, make it executable
   (`chmod +x Pixelation-x86_64.AppImage`) and run it. Or get
   `Pixelation.Linux.tar.gz`, extract it and run `./Pixelation`.
-- macOS: there's no Mac build yet. You can still run it from source (see
+- macOS (Apple Silicon, so M1 or newer): download `Pixelation.macOS.zip`, unzip
+  it and open `Pixelation.app`. On an Intel Mac, run it from source instead (see
   [Run Locally](#run-locally)).
 
 The first time you open it on Windows, you might see a blue box saying
@@ -34,6 +35,11 @@ The first time you open it on Windows, you might see a blue box saying
 isn't code-signed, and signing costs money that small free projects usually
 don't spend. Click **More info**, then **Run anyway**. You only have to do
 this once.
+
+The Mac build isn't signed either, so macOS won't open it with a plain
+double-click the first time. Right-click `Pixelation.app` and choose **Open**,
+then **Open** again. If there's no Open button, go to System Settings →
+Privacy & Security and click **Open Anyway**. After that it opens normally.
 
 ![The Pixelation window: a glitched crow in the preview, with the Style tab open](docs/screenshot.jpg)
 
