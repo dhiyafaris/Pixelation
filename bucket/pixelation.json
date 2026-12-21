@@ -9,7 +9,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/dhiyafaris/Pixelation/releases/download/v2.2.0/Pixelation.Windows.zip",
-            "hash": "FILL_IN_AFTER_RELEASE"
+            "hash": "0cced376973f4c8d4cdb54b65c7e599396f0aeb21a1b4b2ba0430523979c7513"
         }
     },
     "extract_dir": "Pixelation",

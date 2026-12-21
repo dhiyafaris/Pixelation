@@ -20,6 +20,9 @@ Get the latest version from the
 or from [pixelation.space.fast](https://pixelation.space.fast/).
 
 - Windows: download `Pixelation.Windows.zip`, unzip it and run `Pixelation.exe`.
+  Or, if you use [Scoop](https://scoop.sh):
+  `scoop bucket add pixelation https://github.com/dhiyafaris/Pixelation` then
+  `scoop install pixelation/pixelation`.
 - Linux: download `Pixelation-x86_64.AppImage`, make it executable
   (`chmod +x Pixelation-x86_64.AppImage`) and run it. Or get
   `Pixelation.Linux.tar.gz`, extract it and run `./Pixelation`.
